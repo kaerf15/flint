@@ -1,0 +1,52 @@
+.viewport {
+  /* Bottom-right toast stack, keeping thread list and reading pane unobstructed. */
+  position: fixed;
+  right: var(--s-4);
+  bottom: var(--s-4);
+  max-width: calc(100vw - 2 * var(--s-4));
+  z-index: var(--z-toast);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--s-2);
+  pointer-events: none;
+}
+.toast {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  min-height: 36px;
+  max-width: min(480px, 100%);
+  /* Even top and bottom so a wrapped message sits centred; the close button needs less room on the right. */
+  padding: var(--s-1) var(--s-1) var(--s-1) var(--s-4);
+  background: var(--plane-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  color: var(--fg);
+  pointer-events: auto;
+  animation: in var(--dur-panel) var(--ease);
+}
+@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+.error { border-color: var(--danger); }
+.message { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; padding: 4px 0; }
+.dot { flex: none; color: var(--fg-3); }
+.action { flex: none; border: 0; background: transparent; padding: 4px 2px; color: var(--accent); font-weight: 500; border-radius: var(--r-control); white-space: nowrap; }
+.close { flex: none; }
+.action:hover { text-decoration: underline; }
+/* A countdown toast's deadline: a hairline along the bottom edge that drains to the left. */
+.progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: var(--accent);
+  transform-origin: left center;
+  animation-name: drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  pointer-events: none;
+}
+@keyframes drain { from { transform: scaleX(var(--from, 1)); } to { transform: scaleX(0); } }

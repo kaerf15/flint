@@ -1,0 +1,10 @@
+.tablist { display: flex; gap: var(--s-4); border-bottom: 1px solid var(--line); }
+.tab { display: inline-flex; align-items: center; gap: var(--s-2); height: var(--h-control); padding: 0; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: transparent; color: var(--fg-3); font: 500 var(--text-body) / 1 var(--font-ui); transition: color var(--dur-fast) var(--ease); }
+.tab:hover { color: var(--fg-2); }
+.tabOn { color: var(--fg); border-bottom-color: var(--accent); }
+.count { font: 400 var(--text-data) / 1 var(--font-mono); font-variant-numeric: tabular-nums; color: var(--fg-3); }
+
+.segmented { display: inline-flex; padding: 2px; gap: 2px; border: 1px solid var(--field); border-radius: var(--r-control); }
+.segment { display: inline-flex; align-items: center; gap: var(--s-2); height: 26px; padding: 0 var(--s-3); border: 0; border-radius: 2px; background: transparent; color: var(--fg-2); font: 500 var(--text-body) / 1 var(--font-ui); transition: background-color var(--dur-fast) var(--ease); }
+.segment:hover { background: var(--hover); }
+.segmentOn, .segmentOn:hover { background: var(--active); color: var(--fg); }

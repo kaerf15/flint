@@ -1,0 +1,212 @@
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-2);
+  min-height: 40px;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--line);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.row:focus-within { border-bottom-color: var(--line-strong); }
+.invalid { border-bottom-color: var(--danger); }
+.compact { min-height: 28px; padding: 2px 0; border-bottom-color: transparent; }
+.label {
+  flex: none;
+  min-width: 56px;
+  padding-top: 2px;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--fg-3);
+  white-space: nowrap;
+}
+.chips { position: relative; display: flex; flex: 1; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-1);
+  max-width: 260px;
+  height: 24px;
+  padding: 0 var(--s-1);
+  background: var(--active);
+  border-radius: var(--r-control);
+  font: 400 var(--text-body) / var(--lh-body) var(--font-ui);
+  color: var(--fg);
+}
+.chipText { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remove {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg-3);
+  border-radius: var(--r-control);
+}
+/* The glyph stays small; the hit area is 24x24. */
+.remove::before { content: ""; position: absolute; inset: -4px; }
+.remove:hover { color: var(--fg); background: var(--active); }
+.input {
+  flex: 1;
+  min-width: 120px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: 400 var(--text-body) / var(--lh-body) var(--font-ui);
+  caret-color: var(--accent);
+}
+.input:focus, .input:focus-visible { outline: none; }
+.input::placeholder { color: var(--fg-3); }
+.trailing { flex: none; display: flex; align-items: center; gap: 4px; padding-top: 1px; }
+/* Positioned by floating-ui in a portal; max-height comes from its size middleware. */
+.list {
+  z-index: var(--z-menu);
+  box-sizing: border-box;
+  min-width: 320px;
+  max-width: 480px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  background: var(--plane-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+}
+.listHeader {
+  padding: 4px 8px 3px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--fg-3);
+  user-select: none;
+}
+.option { display: flex; align-items: center; gap: var(--s-2); height: 32px; padding: 0 var(--s-2); border-radius: var(--r-control); cursor: pointer; }
+.optionActive { background: var(--active); }
+.optionName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); }
+.optionEmail { margin-left: auto; color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.pickerBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg-3);
+  cursor: pointer;
+}
+.pickerBtn:hover, .pickerBtnOn {
+  background: var(--hover);
+  color: var(--accent);
+  border-color: var(--line);
+}
+.pickerPopover {
+  padding: 0;
+  width: 310px;
+  overflow: hidden;
+}
+.picker {
+  display: flex;
+  flex-direction: column;
+}
+.pickerSearch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--line);
+}
+.pickerSearchIcon { color: var(--fg-3); flex: none; }
+.pickerInput {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: 400 13px / 18px var(--font-ui);
+  outline: none;
+}
+.pickerInput::placeholder { color: var(--fg-3); }
+.pickerList {
+  max-height: 260px;
+  overflow-y: auto;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.pickerEmpty {
+  padding: 20px 12px;
+  text-align: center;
+  font-size: 12px;
+  color: var(--fg-3);
+}
+.pickerRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.pickerRow:hover { background: var(--hover); }
+.pickerRowOn { background: var(--accent-soft); }
+.pickerCheck {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 4px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--plane-1);
+  color: var(--accent-fg);
+}
+.pickerCheckOn {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.pickerText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+.pickerName {
+  font-size: 13px;
+  line-height: 17px;
+  color: var(--fg);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pickerEmail {
+  font-size: 11px;
+  line-height: 15px;
+  color: var(--fg-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pickerFoot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--plane-2);
+}
+.pickerCount { font-size: 12px; color: var(--fg-3); }

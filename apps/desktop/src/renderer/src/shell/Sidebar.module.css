@@ -1,0 +1,366 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--plane-0);
+  min-width: 0;
+}
+
+.topArea {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 12px 12px;
+}
+
+.topAreaMac {
+  padding-top: 40px;
+}
+
+.searchWrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: 15px;
+  background: var(--plane-3);
+  border: 1px solid var(--line);
+  transition: border-color var(--dur-fast) var(--ease);
+}
+.searchWrap:focus-within {
+  border-color: var(--accent);
+}
+.searchIcon {
+  flex: none;
+  color: var(--fg-3);
+  margin-right: 6px;
+}
+.searchInput {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  outline: none;
+}
+.searchInput::placeholder {
+  color: var(--fg-3);
+}
+.searchInput::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+.searchClear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--hover);
+  color: var(--fg-3);
+  padding: 0;
+}
+.searchClear:hover {
+  background: var(--active);
+  color: var(--fg);
+}
+
+/* Foxmail white elevated Compose button */
+.composeBtn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--plane-3);
+  color: var(--accent);
+  font-size: 14px;
+  font-weight: 500;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease);
+}
+.composeBtn:hover {
+  border-color: var(--line-strong);
+  background: color-mix(in srgb, var(--accent) 4%, var(--plane-3));
+}
+.composeBtn:active {
+  background: color-mix(in srgb, var(--accent) 8%, var(--plane-3));
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 8px 12px;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.accountBlock {
+  display: flex;
+  flex-direction: column;
+  margin-top: 6px;
+}
+.accountBlock:first-child {
+  margin-top: 0;
+}
+
+.accountHeader {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 30px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.accountHeader:hover {
+  background: var(--hover);
+}
+.accountCaret {
+  flex: none;
+  color: var(--fg-3);
+  transition: transform var(--dur-fast) var(--ease);
+}
+.accountCaretOpen {
+  transform: rotate(90deg);
+}
+.accountName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section {
+  margin-top: 12px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 6px;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.item:hover { background: var(--hover); }
+.item.active { background: var(--accent-soft); }
+
+.itemMain {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 10px 0 14px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-2);
+  font-size: 13.5px;
+  text-align: left;
+  border-radius: 6px;
+}
+.child .itemMain { padding-left: 28px; }
+
+.icon {
+  display: inline-flex;
+  flex: none;
+  color: var(--accent);
+  opacity: 0.85;
+}
+.icon svg { display: block; }
+.label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label:has(.labelHead) { display: flex; overflow: hidden; text-overflow: clip; }
+.labelHead { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.labelTail { flex: none; white-space: nowrap; }
+.itemMain:focus-visible, .railItem:focus-visible { outline: 1px solid var(--accent-ring); outline-offset: -1px; }
+.active .itemMain { color: var(--fg); font-weight: 500; }
+.active .icon { color: var(--accent); opacity: 1; }
+
+/* Foxmail pill badge for unread counts */
+.count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+.countWarn {
+  background: var(--warn);
+  color: #ffffff;
+}
+
+.chevron {
+  position: absolute;
+  left: 0;
+  top: 4px;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-control);
+  background: transparent;
+  color: var(--fg-3);
+  display: grid;
+  place-items: center;
+  opacity: 0.65;
+  transition: opacity var(--dur-fast) var(--ease), transform var(--dur-fast) var(--ease);
+  z-index: 1;
+}
+.item:hover .chevron, .chevronOpen, .chevron:focus-visible { opacity: 1; }
+.chevronOpen { transform: rotate(90deg); }
+.chip { font-size: 9px; }
+.dropOver { outline: 1px solid var(--accent); outline-offset: -1px; }
+
+.rail .scroll { padding: 4px 0; display: flex; flex-direction: column; align-items: center; }
+.rail .group, .rail .section { align-items: center; margin-top: 0; padding-top: 0; border-top: 0; }
+.railItem { position: relative; display: grid; place-items: center; width: 40px; height: 32px; border: 0; border-radius: 6px; background: transparent; color: var(--fg-2); }
+.railItem:hover { background: var(--hover); }
+.railItem.active { background: var(--accent-soft); color: var(--accent); }
+.railDot { position: absolute; top: 6px; right: 9px; width: 6px; height: 6px; border-radius: var(--r-round); background: var(--accent); }
+.railWarn { background: var(--warn); }
+
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.problems { width: 300px; padding: 4px; display: flex; flex-direction: column; }
+.problem + .problem { border-top: 1px solid var(--line); }
+.problem { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px; }
+.problemText { display: flex; flex-direction: column; min-width: 0; }
+.problemText .t-strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.problemMsg { color: var(--fg-3); }
+
+.moreToggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  height: 28px;
+  padding: 0 10px 0 28px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-3);
+  font-size: 12px;
+  text-align: left;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.moreToggle:hover {
+  background: var(--hover);
+  color: var(--fg-2);
+}
+
+.footerNav {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--line);
+  background: var(--plane-0);
+}
+.footerTabs {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+.footerTab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  flex: 1;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-2);
+  font-size: 12.5px;
+  font-weight: 500;
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.footerTab:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.footerTabActive {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.footerTabActive:hover {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.footerIconBtn {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-2);
+  transition: background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.footerIconBtn:hover {
+  background: var(--hover);
+  color: var(--fg);
+}
+.footerDot {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--warn);
+}

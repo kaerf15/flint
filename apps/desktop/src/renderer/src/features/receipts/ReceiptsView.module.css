@@ -1,0 +1,23 @@
+.view { --page-column: 760px; --pane-inset: calc((100% - var(--page-column)) / 2); flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--plane-2); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 0 16px 48px; }
+/* Centered in wide panes; --pane-inset lines the pane title up with it. */
+.list { max-width: var(--page-column); margin-inline: auto; }
+.item { padding: 12px 0 11px; border-bottom: 1px solid var(--line); }
+.itemHead { display: flex; align-items: center; gap: 8px; min-height: 22px; }
+.chevron { display: grid; place-items: center; width: 20px; height: 20px; padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg-3); }
+.chevron:hover { color: var(--fg); background: var(--hover); }
+.turned { transform: rotate(90deg); }
+.subject { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--fg); }
+.subject:enabled:hover { text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--line-strong); }
+.marker { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-3); flex: none; }
+.ok { color: var(--ok); }
+.time { flex: none; width: 64px; text-align: right; color: var(--fg-3); }
+.recipients { margin: 8px 0 0 28px; }
+.timelineWrap { margin: 12px 0 0 28px; }
+.timeline { display: flex; flex-direction: column; gap: 4px; padding-left: 12px; border-left: 1px solid var(--line); }
+.event { display: flex; gap: 12px; color: var(--fg-2); }
+.eventTime { flex: none; width: 96px; color: var(--fg-3); }
+.muted { color: var(--fg-3); }
+/* Spinners only inside buttons: this one turns the Refresh icon. */
+.spin { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }

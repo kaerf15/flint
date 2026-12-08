@@ -1,0 +1,17 @@
+.card { display: flex; flex-direction: column; gap: 12px; padding: 16px 0 15px; border-bottom: 1px solid var(--line); }
+.head { display: flex; flex-direction: column; }
+.summary { overflow-wrap: anywhere; font-weight: 600; }
+.meta { color: var(--fg-3); }
+/* The queued message: no box, a 1px --warn rule at left (it is waiting on you). Padding counts the rule. */
+.fields { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 4px 0 4px 15px; border-left: 1px solid var(--warn); }
+.field { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 12px; align-items: baseline; }
+.field dt { color: var(--fg-3); }
+.value { margin: 0; overflow-wrap: anywhere; }
+.subject { font-weight: 600; }
+.body { margin-top: 4px; padding-top: 11px; border-top: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere; max-width: 68ch; color: var(--fg); }
+.files { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; padding: 0; list-style: none; }
+.file { display: inline-flex; align-items: center; gap: 8px; padding: 4px 8px; border-radius: var(--r-control); background: var(--active); color: var(--fg-2); }
+.fileName { max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fileSize { color: var(--fg-3); }
+.missing { margin: 0; color: var(--fg-2); }
+.actions { display: flex; gap: 8px; }

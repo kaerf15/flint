@@ -1,0 +1,27 @@
+.scroll { position: relative; flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; background: var(--plane-1); contain: strict; }
+.scroll:focus-visible { outline-offset: -2px; }
+.scroll[aria-activedescendant]:focus-visible { outline: none; }
+.stale { opacity: 0.5; transition: opacity var(--dur-fast) var(--ease); }
+.fill { flex: 1; min-height: 0; height: 100%; background: var(--plane-1); }
+.canvas { position: relative; width: 100%; }
+.row, .label { position: absolute; top: 0; left: 0; width: 100%; }
+.row { transition: transform var(--dur-fast) var(--ease); }
+
+/* Quiet Foxmail date group divider */
+.label, .sticky {
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  background: var(--plane-0);
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.scroll .label, .scroll .sticky { color: var(--fg-3); font-size: 12px; font-weight: 500; }
+.label { top: -1px; }
+.sticky { position: sticky; top: -1px; z-index: 3; height: 28px; margin-bottom: -28px; }
+.progress { width: 160px; height: 1px; background: var(--line-strong); }
+.progress span { display: block; height: 100%; background: var(--accent); transition: width var(--dur-fast) var(--ease); }
+.dragImage {
+  position: fixed; top: -100px; left: 0; padding: 4px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-control);
+  background: var(--plane-3); color: var(--fg); white-space: nowrap;
+}

@@ -1,0 +1,14 @@
+.header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  height: var(--titlebar-h);
+  padding: 0 12px;
+  background: inherit;
+  border-bottom: 1px solid var(--line);
+}
+.titles { display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.titles h1 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 600; }
+.subtitle { color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.actions { display: flex; align-items: center; gap: 2px; margin-left: auto; flex: none; }

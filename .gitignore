@@ -1,0 +1,14 @@
+node_modules
+dist
+out
+.wrangler
+coverage
+*.log
+.DS_Store
+.env*
+!.env.example
+release
+.review
+.playwright-mcp
+.claude/worktrees
+apps/autofill-helper/dist/

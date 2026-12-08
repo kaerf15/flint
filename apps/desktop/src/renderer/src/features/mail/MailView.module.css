@@ -1,0 +1,101 @@
+.mail { flex: 1; min-width: 0; display: flex; height: 100%; }
+.list { flex: none; display: flex; flex-direction: column; min-width: 0; background: var(--plane-1); }
+.listFull { flex: 1; width: auto; }
+
+.searchStrip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border-bottom: 1px solid var(--line);
+  background: var(--plane-1);
+}
+
+.searchTrigger {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--plane-0);
+  color: var(--fg-3);
+  font-size: 12.5px;
+  text-align: left;
+  transition: border-color var(--dur-fast) var(--ease), background-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+
+.searchTrigger:hover {
+  border-color: var(--line-strong);
+  background: var(--plane-3);
+  color: var(--fg-2);
+}
+
+.searchIcon {
+  flex: none;
+  color: var(--fg-3);
+}
+
+.filterChip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.filterChip:hover {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+.syncNotice {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--warn) 8%, var(--plane-1));
+  color: var(--fg-2);
+  font-size: 12px;
+}
+
+.syncNoticeIcon {
+  flex: none;
+  color: var(--warn);
+}
+
+.syncNoticeText {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.syncRetry {
+  flex: none;
+  border: 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.syncRetry:hover {
+  background: var(--hover);
+}

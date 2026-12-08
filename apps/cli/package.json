@@ -1,0 +1,23 @@
+{
+  "name": "@flint/cli",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "flint": "./dist/flint.js"
+  },
+  "scripts": {
+    "build": "tsup && chmod +x dist/flint.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@flint/core": "workspace:^",
+    "commander": "^15.0.0",
+    "html-to-text": "^10.0.1"
+  },
+  "devDependencies": {
+    "tsup": "^9.0.0"
+  }
+}

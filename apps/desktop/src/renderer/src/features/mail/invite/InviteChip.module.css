@@ -1,0 +1,4 @@
+.chip { flex: none; white-space: nowrap; padding: 0 4px; border-radius: var(--r-control); background: var(--accent-soft); color: var(--accent); }
+.updated { background: var(--active); color: var(--warn); }
+.cancelled { background: transparent; color: var(--fg-3); text-decoration: line-through; }
+.quiet { background: var(--active); color: var(--fg-3); }

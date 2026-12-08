@@ -1,0 +1,38 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2);
+  height: var(--h-control);
+  padding: 0 var(--s-3);
+  border: 1px solid transparent;
+  border-radius: var(--r-control);
+  background: transparent;
+  font: 500 var(--text-body) / 1 var(--font-ui);
+  white-space: nowrap;
+  transition: background-color var(--dur-fast) var(--ease), border-color var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+/* Disabled: stone text and a hairline border, fill unchanged. No opacity fades. */
+.button:disabled { color: var(--fg-4); border-color: var(--line); pointer-events: none; }
+.sm { height: var(--h-icon); padding: 0 var(--s-2); }
+.lead { display: inline-flex; margin-left: -2px; }
+
+/* The single most important action in view (Send, Connect, Add account). */
+.accent { background: var(--accent); color: var(--accent-fg); }
+.accent:hover { background: var(--accent-hover); }
+
+/* Ink button. Never in the same view as an accent button. `secondary` is the older name for it. */
+.primary, .secondary { background: var(--primary); color: var(--primary-fg); }
+.primary:hover, .secondary:hover { background: var(--primary-hover); }
+
+.ghost { border-color: var(--line-strong); color: var(--fg); }
+.ghost:hover { background: var(--hover); }
+.ghost:active { background: var(--active); }
+
+.danger { border-color: var(--line-strong); color: var(--danger); }
+.danger:hover { background: var(--hover); border-color: var(--danger); }
+.danger:active { background: var(--active); }
+
+button.icon { width: var(--h-icon); height: var(--h-icon); padding: 0; color: var(--fg-2); }
+button.icon:hover { background: var(--hover); color: var(--fg); }
+button.icon:active { background: var(--active); }

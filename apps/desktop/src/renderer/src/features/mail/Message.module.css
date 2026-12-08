@@ -1,0 +1,95 @@
+/* One card per message (DESIGN.md, Reader): plane-3 fill, 1px line, 6px radius, no shadow. */
+.card { background: var(--plane-3); border: 1px solid var(--line); border-radius: var(--r-card); }
+.message { padding: 16px 20px 12px; }
+.head { display: flex; align-items: center; gap: 12px; }
+.headAvatar { flex: none; }
+.headText { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; }
+.fromName { flex: none; max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--fg); text-align: left; }
+.fromName:hover { text-decoration: underline; }
+.toWord, .toPlain { color: var(--fg-3); white-space: nowrap; }
+.toButton { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: transparent; color: var(--accent); }
+.toButton:hover { text-decoration: underline; }
+.toAccent { color: var(--accent); }
+.headRight { display: flex; align-items: center; gap: 4px; flex: none; }
+.time { color: var(--fg-3); white-space: nowrap; }
+.cardFoot { display: flex; justify-content: flex-end; gap: 4px; margin-top: 8px; }
+.grow { flex: 1; }
+
+.recipPopover { min-width: 260px; max-width: 360px; padding: 8px; }
+.recipGroup { padding: 4px 0; }
+.recipTitle { padding: 0 4px; color: var(--fg-3); margin-bottom: 4px; }
+.recipRow { display: flex; flex-wrap: wrap; gap: 0 8px; width: 100%; padding: 4px; border: 0; border-radius: var(--r-control); background: transparent; text-align: left; }
+.recipRow:hover { background: var(--hover); }
+.recipName { color: var(--fg); }
+.recipAddr { color: var(--fg-3); overflow-wrap: anywhere; font-family: var(--font-mono); font-size: var(--text-data); }
+
+/* Person card: who someone is, then menu-style actions. */
+.personPopover { width: 280px; padding: 4px; }
+.person { display: flex; flex-direction: column; }
+.personBack { display: inline-flex; align-items: center; gap: 4px; align-self: flex-start; margin: 4px 4px 0; padding: 0 4px 0 0; border: 0; background: transparent; color: var(--fg-3); }
+.personBack:hover { color: var(--fg); }
+.personHead { display: flex; align-items: center; gap: 12px; padding: 8px 8px 12px; }
+.personText { min-width: 0; }
+.personName { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.personAddr { color: var(--fg-3); overflow-wrap: anywhere; }
+.personActions { display: flex; flex-direction: column; padding-top: 4px; border-top: 1px solid var(--line); }
+.personAction { display: flex; align-items: center; gap: var(--s-2); width: 100%; height: var(--h-menu-item); padding: 0 8px; border: 0; border-radius: var(--r-control); background: transparent; color: var(--fg); text-align: left; font: 400 var(--text-body) / 1 var(--font-ui); }
+.personAction:hover { background: var(--hover); }
+.personIcon { display: inline-flex; width: 16px; flex: none; color: var(--fg-2); }
+.personActionText { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.personDanger, .personDanger .personIcon { color: var(--danger); }
+
+.draft { padding: 12px 20px 16px; }
+.draftHead { display: flex; align-items: center; gap: 12px; }
+/* "Draft" pill: Label, --line-strong border, full radius. */
+.draftTag { flex: none; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-round); color: var(--fg-2); }
+.draftTo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.draftActions { display: flex; align-items: center; gap: 4px; flex: none; }
+.draftDivider { width: 1px; height: 16px; margin: 0 4px; background: var(--line-strong); }
+.draftDelete:hover:not(:disabled) { color: var(--danger); background: var(--hover); }
+.draftText { margin-top: 12px; max-height: 14em; overflow: hidden; color: var(--fg-2); }
+/* A reply on its way: the card a sent message will replace, quieter than a draft. */
+.outgoing { border-style: dashed; }
+.outgoingStatus { flex: none; color: var(--fg-3); font-variant-numeric: tabular-nums; }
+
+.collapsed { display: flex; align-items: center; gap: 12px; width: 100%; height: 48px; padding: 0 20px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--plane-3); text-align: left; color: var(--fg-2); transition: background-color var(--dur-fast) var(--ease); }
+.collapsed:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+/* The tint is mixed into the card fill (same weights as --hover / --active), so it never shows the plane behind the card. */
+.collapsed:hover { background: color-mix(in srgb, var(--fg) 4.5%, var(--plane-3)); }
+.collapsed:active { background: color-mix(in srgb, var(--fg) 8%, var(--plane-3)); }
+.cName { flex: none; width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font-weight: 500; }
+.unread .cName { font-weight: 600; }
+.cSnippet { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg-3); }
+
+.bodyWrap { margin-top: 12px; }
+/* A light sheet inside a card gets a 4px-radius inset (DESIGN.md, Reader). */
+.sheet { overflow: hidden; border-radius: var(--r-control); }
+.sheet + .quotePill { margin-top: 4px; }
+.quotedFrame { margin-top: 8px; }
+.notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; color: var(--fg-3); }
+/* "Load images" and "Always for this sender": accent text buttons on the Label line. */
+.noticeAction { padding: 0; border: 0; border-radius: var(--r-control); background: transparent; color: var(--accent); font: inherit; }
+.noticeAction:hover { color: var(--accent-hover); text-decoration: underline; }
+.noticeAction:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.trackers { margin: 0 0 8px; color: var(--fg-3); }
+.skeleton { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.messageText { font: 400 var(--text-message, 14.5px) / var(--lh-message, 22px) var(--font-ui); max-width: none; }
+.prose { color: var(--fg); }
+.pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+.quoted { margin-top: 8px; color: var(--fg-3); }
+.quotePill { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 18px; margin-top: 8px; padding: 0; border: 0; border-radius: var(--r-round); background: var(--active); color: var(--fg-2); }
+.quotePill:hover { background: var(--line-strong); color: var(--fg); }
+
+.receipt { margin-top: 16px; padding: 12px 0 0; border-top: 1px solid var(--line); }
+.receiptHead { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.receiptFoot { display: flex; gap: 16px; margin-top: 12px; }
+.disclosure { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: transparent; color: var(--fg-3); }
+.disclosure:hover { color: var(--fg); }
+.turned { transform: rotate(90deg); }
+.timeline { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; padding-left: 16px; border-left: 1px solid var(--line); }
+.event { display: flex; gap: 12px; color: var(--fg-2); }
+.eventTime { flex: none; width: 96px; color: var(--fg-3); }
+.dim { color: var(--fg-3); }
+
+/* Read-receipt check before the date on your own tracked messages. */
+.headCheck { margin-right: 4px; }

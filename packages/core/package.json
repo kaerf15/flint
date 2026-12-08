@@ -1,0 +1,36 @@
+{
+  "name": "@flint/core",
+  "version": "0.1.0",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts",
+    "./api": "./src/api.ts",
+    "./types": "./src/types.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "date-fns": "^4.4.0",
+    "html-to-text": "^10.0.1",
+    "ical.js": "2.2.1",
+    "imapflow": "^2.9.1",
+    "mailparser": "^3.12.4",
+    "nanoid": "^6.0.2",
+    "nodemailer": "^10.2.1",
+    "sanitize-html": "^2.18.1",
+    "socks": "^2.8.10",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/html-to-text": "^9.0.4",
+    "@types/mailparser": "^3.9.0",
+    "@types/nodemailer": "^8.0.2",
+    "@types/sanitize-html": "^2.16.2"
+  }
+}

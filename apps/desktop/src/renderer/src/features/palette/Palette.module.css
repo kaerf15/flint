@@ -1,0 +1,9 @@
+.sheet { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 32px; padding-top: 8px; }
+/* Each group opens with a section rule, its label under it in --fg. */
+.sheetGroup { padding-top: 8px; border-top: 1px solid var(--line-strong); }
+.sheetGroup > :first-child { color: var(--fg); }
+.sheetGroup dl { margin: 8px 0 0; }
+.sheetRow { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 28px; border-bottom: 1px solid var(--line); color: var(--fg); }
+.sheetRow dt { color: var(--fg-2); }
+.sheetRow dd { margin: 0; }
+@media (max-width: 760px) { .sheet { grid-template-columns: 1fr; } }

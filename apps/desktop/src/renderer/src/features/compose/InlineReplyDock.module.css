@@ -1,0 +1,83 @@
+.dock {
+  margin: 0;
+  padding: var(--s-3) var(--s-4) var(--s-2);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  background: var(--plane-3);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+/* Holds the space the open reply will take while its session starts, so the reader scrolls to it once. */
+.loading { min-height: var(--reply-dock-h, 300px); box-sizing: border-box; }
+.dock:focus-within { border-color: var(--accent); }
+.head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); min-height: 28px; }
+.title { margin: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--fg); font: 600 var(--text-body) / var(--lh-body) var(--font-ui); }
+.headActions { display: flex; flex: none; align-items: center; gap: 2px; }
+.fields { margin-top: var(--s-1); }
+.reveal { all: unset; color: var(--fg-3); padding: var(--s-1) var(--s-2); border-radius: var(--r-control); font: 400 var(--text-label) / var(--lh-label) var(--font-mono); }
+.reveal:hover { background: var(--hover); color: var(--fg-2); }
+.reveal:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.note { display: flex; align-items: center; gap: var(--s-2); margin-top: var(--s-2); color: var(--fg-3); }
+.err { margin-top: var(--s-1); color: var(--danger); }
+.body { margin-top: var(--s-2); min-height: 72px; }
+.toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s-2); margin-top: var(--s-2); padding-top: var(--s-2); border-top: 1px solid var(--line); }
+.tools { display: flex; align-items: center; flex-wrap: wrap; gap: 2px; }
+.sep { width: 1px; height: 14px; margin: 0 6px; background: var(--line-strong); flex: none; }
+.receiptToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font: 400 12.5px / 1 var(--font-ui);
+  color: var(--fg-2);
+  cursor: pointer;
+  user-select: none;
+}
+.receiptDisabled { color: var(--fg-4); cursor: default; }
+.receiptCheckbox { width: 13px; height: 13px; margin: 0; accent-color: var(--accent); cursor: inherit; }
+.send { display: flex; align-items: center; gap: var(--s-2); margin-left: auto; }
+.saved { margin-left: var(--s-2); color: var(--fg-3); }
+
+.sendGroup {
+  display: inline-flex;
+  align-items: stretch;
+  height: 30px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--accent);
+}
+.sendBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  height: 100%;
+  padding: 0 12px;
+  border: 0;
+  background: transparent;
+  color: #ffffff;
+  font: 500 12.5px / 1 var(--font-ui);
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.sendSplitBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-left: 1px solid rgba(255, 255, 255, 0.24);
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease);
+}
+.sendBtn:hover:not(:disabled),
+.sendSplitBtn:hover:not(:disabled) {
+  background: rgba(0, 0, 0, 0.08);
+}
+.sendBtn:disabled,
+.sendSplitBtn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

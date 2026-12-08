@@ -1,0 +1,253 @@
+/* Flint Foxmail-inspired design tokens. Components never use raw hex. tokens.test.ts checks the contrast floors. */
+
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --rail-bg: #121419;
+  --plane-0: #16181d;
+  --plane-1: #1b1e24;
+  --plane-2: #13151a;
+  --plane-3: #20242c;
+  --deep: #0b0d11;
+  --fg: #eef1f6;
+  --fg-2: rgba(238, 241, 246, 0.86);
+  --fg-3: rgba(238, 241, 246, 0.6);
+  --fg-4: rgba(238, 241, 246, 0.3);
+  --hover: rgba(238, 241, 246, 0.05);
+  --active: rgba(238, 241, 246, 0.09);
+  --line: rgba(238, 241, 246, 0.08);
+  --line-strong: rgba(238, 241, 246, 0.18);
+  --field: rgba(238, 241, 246, 0.42);
+  --primary: #eef1f6;
+  --primary-fg: #13151a;
+  --primary-hover: #dde3ec;
+  --accent: #4c8dff;
+  --accent-hover: #6fa3ff;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(77, 140, 255, 0.15);
+  --accent-ring: rgba(77, 140, 255, 0.72);
+  --selection: rgba(77, 140, 255, 0.32);
+  --scrim: rgba(10, 12, 16, 0.7);
+  --danger: #f06055;
+  --ok: #4fbf85;
+  --warn: #e5a93c;
+  --avatar-bg: rgba(77, 140, 255, 0.18);
+  --avatar-l: 0.5;
+  --avatar-c: 0.05;
+  --avatar-fg: #8cb6ff;
+  --badge-bg: rgba(238, 241, 246, 0.18);
+  --badge-fg: #eef1f6;
+  --scrollbar-thumb: rgba(238, 241, 246, 0.16);
+  --scrollbar-thumb-hover: rgba(238, 241, 246, 0.28);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --rail-bg: #e7eaef;
+  --plane-0: #f3f5f8;
+  --plane-1: #ffffff;
+  --plane-2: #f4f6f9;
+  --plane-3: #ffffff;
+  --deep: #14171d;
+  --fg: #1f2329;
+  --fg-2: rgba(31, 35, 41, 0.85);
+  --fg-3: rgba(31, 35, 41, 0.64);
+  --fg-4: rgba(31, 35, 41, 0.3);
+  --hover: rgba(31, 35, 41, 0.045);
+  --active: rgba(31, 35, 41, 0.08);
+  --line: rgba(31, 35, 41, 0.08);
+  --line-strong: rgba(31, 35, 41, 0.18);
+  --field: rgba(31, 35, 41, 0.45);
+  --primary: #1f2329;
+  --primary-fg: #ffffff;
+  --primary-hover: #323842;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-fg: #ffffff;
+  --accent-soft: rgba(37, 99, 235, 0.1);
+  --accent-ring: rgba(37, 99, 235, 0.82);
+  --selection: rgba(37, 99, 235, 0.22);
+  --scrim: rgba(31, 35, 41, 0.36);
+  --danger: #d93025;
+  --ok: #1a7f4b;
+  --warn: #b4690e;
+  --avatar-bg: #ecf2fe;
+  --avatar-l: 0.62;
+  --avatar-c: 0.05;
+  --avatar-fg: #2563eb;
+  --badge-bg: #8d96a6;
+  --badge-fg: #ffffff;
+  --scrollbar-thumb: rgba(31, 35, 41, 0.15);
+  --scrollbar-thumb-hover: rgba(31, 35, 41, 0.28);
+}
+
+:root {
+  /* Clean macOS sans-serif across all UI and mail headers, matching Foxmail. */
+  --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Geist Variable", "Geist", ui-sans-serif, sans-serif;
+  --font-mono: "Geist Mono Variable", "Geist Mono", ui-monospace, monospace;
+  --font-serif: var(--font-ui);
+  --font-prose: var(--font-ui);
+  --font-display: var(--font-ui);
+
+  /* Type scale (size / line) */
+  --text-body: 13.5px;
+  --lh-body: 20px;
+  --text-title: 14.5px;
+  --lh-title: 20px;
+  --text-subject: 18px;
+  --lh-subject: 26px;
+  --text-compose: 18px;
+  --lh-compose: 26px;
+  --text-headline-sm: 16px;
+  --lh-headline-sm: 22px;
+  --text-data: 12px;
+  --lh-data: 16px;
+  --text-label: 12px;
+  --lh-label: 16px;
+  --text-prose: 15px;
+  --lh-prose: 24px;
+  --text-display: 28px;
+  --lh-display: 34px;
+  --text-setting: 14px;
+  /* Plain-text mail bodies and the compose editor, matching HTML mail. */
+  --text-message: 14.5px;
+  --lh-message: 22px;
+
+  /* Spacing, 4px grid */
+  --s-1: 4px;
+  --s-2: 8px;
+  --s-3: 12px;
+  --s-4: 16px;
+  --s-5: 20px;
+  --s-6: 24px;
+  --s-8: 32px;
+  --s-12: 48px;
+
+  /* Radius */
+  --r-0: 0;
+  --r-control: 6px;
+  --r-card: 6px;
+  --r-round: 999px;
+
+  /* Control heights */
+  --h-control: 32px;
+  --h-icon: 28px;
+  --h-menu-item: 28px;
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+  --dur-fast: 140ms;
+  --dur-panel: 180ms;
+  --dur-collapse: 150ms;
+
+  /* Focus: the solid accent clears 3:1 on every plane in both themes. */
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+
+  /* Layout */
+  --titlebar-h: 44px;
+  --z-menu: 1000;
+  --z-dialog: 900;
+  --z-toast: 1100;
+  --z-tooltip: 1200;
+}
+
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --rail-bg: #e7eaef;
+    --plane-0: #f3f5f8;
+    --plane-1: #ffffff;
+    --plane-2: #f4f6f9;
+    --plane-3: #ffffff;
+    --deep: #14171d;
+    --fg: #1f2329;
+    --fg-2: rgba(31, 35, 41, 0.85);
+    --fg-3: rgba(31, 35, 41, 0.64);
+    --fg-4: rgba(31, 35, 41, 0.3);
+    --hover: rgba(31, 35, 41, 0.045);
+    --active: rgba(31, 35, 41, 0.08);
+    --line: rgba(31, 35, 41, 0.08);
+    --line-strong: rgba(31, 35, 41, 0.18);
+    --field: rgba(31, 35, 41, 0.45);
+    --primary: #1f2329;
+    --primary-fg: #ffffff;
+    --primary-hover: #323842;
+    --accent: #2563eb;
+    --accent-hover: #1d4ed8;
+    --accent-fg: #ffffff;
+    --accent-soft: rgba(37, 99, 235, 0.1);
+    --accent-ring: rgba(37, 99, 235, 0.82);
+    --selection: rgba(37, 99, 235, 0.22);
+    --scrim: rgba(31, 35, 41, 0.36);
+    --danger: #d93025;
+    --ok: #1a7f4b;
+    --warn: #b4690e;
+    --avatar-bg: #ecf2fe;
+    --avatar-l: 0.62;
+    --avatar-c: 0.05;
+    --avatar-fg: #2563eb;
+    --badge-bg: #8d96a6;
+    --badge-fg: #ffffff;
+    --scrollbar-thumb: rgba(31, 35, 41, 0.15);
+    --scrollbar-thumb-hover: rgba(31, 35, 41, 0.28);
+  }
+}
+
+/* Increase contrast (macOS Accessibility): stronger secondary text and borders that reach 3:1. */
+@media (prefers-contrast: more) {
+  :root,
+  [data-theme="dark"] {
+    --fg-2: rgba(238, 241, 246, 0.92);
+    --hover: rgba(238, 241, 246, 0.08);
+    --active: rgba(238, 241, 246, 0.13);
+    --line-strong: rgba(238, 241, 246, 0.48);
+  }
+
+  [data-theme="light"] {
+    --fg-2: rgba(31, 35, 41, 0.92);
+    --hover: rgba(31, 35, 41, 0.06);
+    --active: rgba(31, 35, 41, 0.1);
+    --line-strong: rgba(31, 35, 41, 0.54);
+  }
+
+  /* Hover and selection tints are too faint to rely on here, so they also get a 1px outline. */
+  [role="menuitem"]:hover:not(:disabled, :focus-visible),
+  [role="option"]:hover:not(:focus-visible),
+  [role="option"][aria-selected="true"]:not(:focus-visible),
+  [aria-current="page"]:not(:focus-visible) {
+    outline: 1px solid var(--line-strong);
+    outline-offset: -1px;
+  }
+}
+
+@media (prefers-contrast: more) and (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    --fg-2: rgba(31, 35, 41, 0.92);
+    --hover: rgba(31, 35, 41, 0.06);
+    --active: rgba(31, 35, 41, 0.1);
+    --line-strong: rgba(31, 35, 41, 0.54);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 0ms;
+    --dur-panel: 0ms;
+    --dur-collapse: 0ms;
+  }
+}
+
+/* Type role classes */
+.t-body { font: 400 var(--text-body) / var(--lh-body) var(--font-ui); }
+.t-strong { font: 600 var(--text-body) / var(--lh-body) var(--font-ui); }
+.t-title { font: 600 var(--text-title) / var(--lh-title) var(--font-ui); }
+.t-subject { font: 600 var(--text-subject) / var(--lh-subject) var(--font-ui); letter-spacing: -0.01em; }
+.t-compose { font: 600 var(--text-compose) / var(--lh-compose) var(--font-ui); }
+.t-headline-sm { font: 500 var(--text-headline-sm) / var(--lh-headline-sm) var(--font-ui); }
+/* Numbers, dates, counts, sizes, IDs: clean tabular sans matching Foxmail. */
+.t-data { font: 400 var(--text-data) / var(--lh-data) var(--font-ui); font-variant-numeric: tabular-nums; }
+.t-label { font: 400 var(--text-label) / var(--lh-label) var(--font-ui); color: var(--fg-3); }
+.t-message { font: 400 var(--text-message) / var(--lh-message) var(--font-ui); }
+.t-prose { font: 400 var(--text-prose) / var(--lh-prose) var(--font-ui); max-width: 65ch; }
+.t-display { font: 600 var(--text-display) / var(--lh-display) var(--font-ui); letter-spacing: -0.01em; }

@@ -1,0 +1,178 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <!-- Authentic Apple continuous-corner macOS squircle (824x824 centered at 512,512) -->
+    <path id="squircle" d="M 324,100 L 700,100 C 856,100 924,168 924,324 L 924,700 C 924,856 856,924 700,924 L 324,924 C 168,924 100,856 100,700 L 100,324 C 100,168 168,100 324,100 Z"/>
+    <clipPath id="squircle-clip">
+      <use href="#squircle"/>
+    </clipPath>
+
+    <!-- Envelope clip (optically balanced with upper-right spark) -->
+    <rect id="env-shape" x="220" y="344" width="564" height="396" rx="48"/>
+    <clipPath id="env-clip">
+      <use href="#env-shape"/>
+    </clipPath>
+
+    <!-- Rich luminous cobalt-to-sapphire macOS background -->
+    <linearGradient id="bg-grad" x1="160" y1="100" x2="860" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#4A98FF"/>
+      <stop offset="46%" stop-color="#2162F0"/>
+      <stop offset="100%" stop-color="#0D31A6"/>
+    </linearGradient>
+
+    <!-- Top-left atmospheric specular light -->
+    <radialGradient id="bg-glow" cx="270" cy="200" r="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#85C4FF" stop-opacity="0.54"/>
+      <stop offset="52%" stop-color="#3B82F6" stop-opacity="0.12"/>
+      <stop offset="100%" stop-color="#0D31A6" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Bottom-right deep sapphire depth -->
+    <radialGradient id="bg-depth" cx="850" cy="890" r="520" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#061966" stop-opacity="0.56"/>
+      <stop offset="100%" stop-color="#061966" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Top bevel specular rim -->
+    <linearGradient id="rim-grad" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.50"/>
+      <stop offset="18%" stop-color="#FFFFFF" stop-opacity="0.14"/>
+      <stop offset="85%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="100%" stop-color="#04124A" stop-opacity="0.34"/>
+    </linearGradient>
+
+    <!-- Warm amber ambient halo cast by the Flint spark -->
+    <radialGradient id="spark-halo" cx="752" cy="300" r="215" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD86B" stop-opacity="0.56"/>
+      <stop offset="42%" stop-color="#FF9A24" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#FF9A24" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Subtle warm reflection on top-right envelope paper -->
+    <radialGradient id="paper-warmth" cx="752" cy="300" r="230" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFB638" stop-opacity="0.28"/>
+      <stop offset="55%" stop-color="#FF9A24" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#FF9A24" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Soft spark center highlight (feathered, no hard dot) -->
+    <radialGradient id="spark-core" cx="752" cy="300" r="46" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.88"/>
+      <stop offset="45%" stop-color="#FFF5C4" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#FFD054" stop-opacity="0"/>
+    </radialGradient>
+
+    <!-- Origami envelope plane gradients -->
+    <linearGradient id="env-left" x1="220" y1="365" x2="464" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E6F0FF"/>
+      <stop offset="100%" stop-color="#CEE0FF"/>
+    </linearGradient>
+    <linearGradient id="env-right" x1="784" y1="365" x2="538" y2="720" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F1F7FF"/>
+      <stop offset="100%" stop-color="#D6E6FF"/>
+    </linearGradient>
+    <linearGradient id="env-bottom" x1="502" y1="500" x2="502" y2="740" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="100%" stop-color="#E1EDFF"/>
+    </linearGradient>
+    <linearGradient id="env-top" x1="502" y1="344" x2="502" y2="598" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="72%" stop-color="#F7FAFF"/>
+      <stop offset="100%" stop-color="#E8F1FF"/>
+    </linearGradient>
+
+    <!-- Faceted Flint spark gradients (4 sculpted cut-gem planes) -->
+    <linearGradient id="sp-tl" x1="686" y1="204" x2="752" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFDF2"/>
+      <stop offset="100%" stop-color="#FFE076"/>
+    </linearGradient>
+    <linearGradient id="sp-tr" x1="752" y1="184" x2="854" y2="300" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFD55C"/>
+      <stop offset="100%" stop-color="#FF971A"/>
+    </linearGradient>
+    <linearGradient id="sp-bl" x1="650" y1="300" x2="752" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFC745"/>
+      <stop offset="100%" stop-color="#F47514"/>
+    </linearGradient>
+    <linearGradient id="sp-br" x1="752" y1="300" x2="854" y2="416" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F68419"/>
+      <stop offset="100%" stop-color="#D94210"/>
+    </linearGradient>
+
+    <!-- Shadows -->
+    <filter id="icon-shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#051340" flood-opacity="0.28"/>
+    </filter>
+    <filter id="env-shadow" x="-15%" y="-15%" width="130%" height="140%">
+      <feDropShadow dx="0" dy="26" stdDeviation="24" flood-color="#061963" flood-opacity="0.44"/>
+    </filter>
+    <filter id="flap-shadow" x="-15%" y="-15%" width="130%" height="145%">
+      <feGaussianBlur stdDeviation="12"/>
+    </filter>
+    <filter id="spark-shadow" x="-35%" y="-35%" width="170%" height="170%">
+      <feDropShadow dx="0" dy="10" stdDeviation="13" flood-color="#0A1F6B" flood-opacity="0.34"/>
+    </filter>
+  </defs>
+
+  <!-- Base macOS squircle with subtle outer drop shadow -->
+  <use href="#squircle" fill="url(#bg-grad)" filter="url(#icon-shadow)"/>
+
+  <!-- Everything inside the squircle -->
+  <g clip-path="url(#squircle-clip)">
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg-glow)"/>
+    <rect x="100" y="100" width="824" height="824" fill="url(#bg-depth)"/>
+
+    <!-- Warm ambient glow behind the Flint spark -->
+    <circle cx="752" cy="300" r="215" fill="url(#spark-halo)"/>
+
+    <!-- Elevated Origami Envelope -->
+    <g filter="url(#env-shadow)">
+      <use href="#env-shape" fill="#EEF5FF"/>
+    </g>
+
+    <g clip-path="url(#env-clip)">
+      <!-- Left and right folded side planes -->
+      <polygon points="220,344 502,554 220,740" fill="url(#env-left)"/>
+      <polygon points="784,344 502,554 784,740" fill="url(#env-right)"/>
+
+      <!-- Bottom folded flap with soft elevation shadow -->
+      <path d="M 212,744 L 468,524 Q 502,496 536,524 L 792,744 Z" fill="#0B2D91" opacity="0.11" transform="translate(0,-6)" filter="url(#flap-shadow)"/>
+      <path d="M 216,742 L 468,530 Q 502,502 536,530 L 788,742 Z" fill="url(#env-bottom)"/>
+      <!-- Crisp crease highlight along bottom fold -->
+      <path d="M 226,734 L 468,531 Q 502,503 536,531 L 778,734" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.88"/>
+
+      <!-- Cast shadow of upper flap onto lower envelope -->
+      <path d="M 216,348 L 466,568 Q 502,598 538,568 L 788,348 L 788,338 L 216,338 Z" fill="#0A2885" opacity="0.21" transform="translate(0,15)" filter="url(#flap-shadow)"/>
+
+      <!-- Sculpted upper white flap -->
+      <path d="M 216,338 L 788,338 L 788,354 L 538,564 Q 502,594 466,564 L 216,354 Z" fill="url(#env-top)"/>
+      <!-- Subtle lower-edge crease on upper flap -->
+      <path d="M 224,361 L 466,563 Q 502,593 538,563 L 780,361" fill="none" stroke="#C6DCFF" stroke-width="2" stroke-opacity="0.72"/>
+
+      <!-- Seamless feathered warm reflection on top-right envelope corner -->
+      <rect x="220" y="344" width="564" height="396" fill="url(#paper-warmth)"/>
+
+      <!-- Subtle glass rim around envelope -->
+      <rect x="221.25" y="345.25" width="561.5" height="393.5" rx="46.75" fill="none" stroke="#FFFFFF" stroke-width="2.5" stroke-opacity="0.88"/>
+    </g>
+
+    <!-- Signature Faceted Flint Spark (upper-right) -->
+    <g filter="url(#spark-shadow)">
+      <!-- Top-left bright sunlit facet -->
+      <path d="M 752,184 Q 744,268 650,300 L 752,300 Z" fill="url(#sp-tl)"/>
+      <!-- Top-right gold facet -->
+      <path d="M 752,184 Q 760,268 854,300 L 752,300 Z" fill="url(#sp-tr)"/>
+      <!-- Bottom-left amber facet -->
+      <path d="M 650,300 Q 744,332 752,416 L 752,300 Z" fill="url(#sp-bl)"/>
+      <!-- Bottom-right fiery ember facet -->
+      <path d="M 854,300 Q 760,332 752,416 L 752,300 Z" fill="url(#sp-br)"/>
+      <!-- Feathered specular bloom at center (no hard circle edge) -->
+      <circle cx="752" cy="300" r="46" fill="url(#spark-core)"/>
+    </g>
+
+    <!-- Companion tiny ember spark -->
+    <path d="M 836,196 Q 838,215 857,217 Q 838,219 836,238 Q 834,219 815,217 Q 834,215 836,196 Z" fill="#FFF3BD" opacity="0.94"/>
+
+    <!-- Subtle macOS inner glass border -->
+    <use href="#squircle" fill="none" stroke="url(#rim-grad)" stroke-width="4"/>
+  </g>
+</svg>

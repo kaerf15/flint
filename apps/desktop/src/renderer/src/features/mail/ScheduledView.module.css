@@ -1,0 +1,11 @@
+.view { --page-column: 760px; --pane-inset: calc((100% - var(--page-column)) / 2); flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--plane-2); }
+.scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable both-edges; padding: 0 16px 48px; }
+/* Centered in wide panes; --pane-inset lines the pane title up with it. */
+.list { max-width: var(--page-column); margin-inline: auto; }
+.row { display: flex; align-items: center; gap: 16px; min-height: 56px; padding: 12px 0 11px; border-bottom: 1px solid var(--line); }
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.subject { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta { color: var(--fg-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.side { flex: none; display: flex; align-items: center; gap: 8px; }
+/* A failed send's full reason, wrapped rather than cut off. */
+.error { color: var(--danger); overflow-wrap: anywhere; user-select: text; }

@@ -1,0 +1,56 @@
+.overlay { position: fixed; inset: 0; z-index: var(--z-dialog); display: flex; justify-content: center; align-items: flex-start; padding-top: 12vh; background: var(--scrim); animation: veilIn var(--dur-fast) var(--ease); }
+.overlayOut { animation: veilOut var(--dur-fast) var(--ease) forwards; }
+
+.panel { position: relative; display: flex; flex-direction: column; width: 640px; max-width: calc(100vw - 32px); height: min(512px, calc(88vh - 12vh - 8px)); overflow: hidden; background: var(--plane-3); border: 1px solid var(--line-strong); border-radius: var(--r-card); outline: none; animation: panelIn var(--dur-panel) var(--ease); }
+.panelOut { animation: panelOut var(--dur-fast) var(--ease) forwards; }
+
+.inputRow { position: relative; flex: none; display: flex; align-items: center; gap: 12px; height: 48px; padding: 0 16px; border-bottom: 1px solid var(--line); color: var(--fg-3); }
+.inputRow svg { flex: none; }
+.crumb { flex: none; display: inline-flex; align-items: center; height: 24px; padding: 0 8px; border-radius: var(--r-control); background: var(--active); color: var(--fg); white-space: nowrap; }
+.input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: transparent; color: var(--fg); outline: none; font-size: var(--text-title); caret-color: var(--accent); }
+.input::placeholder { color: var(--fg-3); }
+.progress { position: absolute; left: 0; right: 0; bottom: -1px; height: 1px; overflow: hidden; pointer-events: none; }
+/* Searching mail: a flat 1px line that breathes, never a sweep. */
+.progress::after { content: ""; position: absolute; inset: 0; background: var(--accent); animation: breathe 1.6s ease-in-out infinite; }
+
+.results { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 4px 4px 8px; scrollbar-gutter: stable; }
+.head { display: flex; align-items: center; justify-content: space-between; height: 32px; padding: 8px 8px 0; color: var(--fg-3); }
+.row { display: flex; align-items: center; gap: 12px; height: 38px; padding: 0 8px; border-radius: var(--r-control); color: var(--fg); cursor: default; }
+.rowOn { background: var(--accent-soft); }
+.icon { display: inline-flex; flex: none; width: 16px; justify-content: center; color: var(--fg-2); }
+.rowOn .icon { color: var(--accent); }
+.text { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 8px; overflow: hidden; white-space: nowrap; }
+.label { overflow: hidden; text-overflow: ellipsis; }
+.bold { font-weight: 600; }
+.detail { flex: none; max-width: 40%; overflow: hidden; text-overflow: ellipsis; color: var(--fg-3); }
+.tail { flex: none; display: inline-flex; align-items: center; gap: 8px; color: var(--fg-3); }
+.hint { color: var(--fg-3); white-space: nowrap; }
+.mark { background: none; color: var(--accent); font-weight: inherit; }
+.status { display: flex; align-items: center; height: 38px; padding: 0 8px 0 36px; color: var(--fg-3); }
+.error { color: var(--danger); }
+.dots::after { content: ""; display: inline-block; width: 1.2em; text-align: left; animation: dots 1.2s steps(1) infinite; }
+
+.empty { padding: 24px 16px; display: grid; gap: 4px; max-width: 46ch; }
+.emptyTitle { color: var(--fg-2); }
+.emptyBody { color: var(--fg-3); }
+
+.footer { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 16px; height: 36px; padding: 0 16px; border-top: 1px solid var(--line); color: var(--fg-3); }
+.legend, .modes { display: flex; align-items: center; gap: 16px; }
+.legend span { display: inline-flex; gap: 8px; white-space: nowrap; }
+.legend b { font-weight: 400; color: var(--fg-2); }
+.off { visibility: hidden; }
+.modeBtn { display: inline-flex; gap: 8px; padding: 0; border: 0; background: none; color: var(--fg-3); white-space: nowrap; }
+.modeBtn b { font-weight: 400; color: var(--fg-2); }
+.modeBtn:hover { color: var(--fg); }
+.modeOn, .modeOn b { color: var(--accent); }
+
+.sr { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+
+@keyframes panelIn { from { opacity: 0; transform: translateY(6px); } }
+@keyframes panelOut { to { opacity: 0; } }
+@keyframes veilIn { from { opacity: 0; } }
+@keyframes veilOut { to { opacity: 0; } }
+@keyframes breathe { 50% { opacity: 0.55; } }
+@keyframes dots { 0% { content: ""; } 25% { content: "."; } 50% { content: ".."; } 75% { content: "..."; } }
+@media (prefers-reduced-motion: reduce) { .progress::after { animation: none; } .dots::after { animation: none; content: "..."; } }
+@media (max-width: 700px) { .modes { display: none; } }

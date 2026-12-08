@@ -1,0 +1,76 @@
+/* Foxmail-style clean rows on white list surface */
+.row {
+  --row-tint: transparent;
+  position: relative;
+  display: flex;
+  gap: 10px;
+  height: 100%;
+  padding: 9px 14px 8px 16px;
+  background-color: var(--row-tint);
+  border-bottom: 1px solid var(--line);
+  cursor: default;
+  outline: none;
+  transition: --row-tint var(--dur-fast) var(--ease);
+}
+.compact { padding-top: 0; padding-bottom: 0; align-items: center; }
+.row:hover { --row-tint: var(--hover); }
+.cursor { --row-tint: var(--active); }
+.selected, .selected:hover { --row-tint: var(--accent-soft); }
+@property --row-tint { syntax: "<color>"; inherits: true; initial-value: transparent; }
+
+.dot { position: absolute; left: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
+.lead { position: relative; flex: none; align-self: flex-start; display: grid; place-items: center; margin-top: 2px; }
+.lead32 { width: 32px; height: 32px; }
+.lead24 { width: 24px; height: 24px; }
+.compact .lead { align-self: center; margin-top: 0; }
+.avatar { grid-area: 1 / 1; }
+.check { grid-area: 1 / 1; display: none; place-items: center; }
+.row:hover .check, .row:focus-within .check, .cursor .check, .selecting .check { display: grid; }
+.row:hover .lead:has(.check) .avatar, .row:focus-within .lead:has(.check) .avatar, .cursor .lead:has(.check) .avatar, .selecting .lead:has(.check) .avatar { visibility: hidden; }
+.noAvatar { display: none; }
+
+.body { flex: 1; min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 1px; }
+.line { display: flex; align-items: center; gap: 6px; min-width: 0; height: 19px; }
+.sender { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; font-size: 13.5px; color: var(--fg); }
+.unread .sender { font-weight: 600; }
+.draftTag { color: var(--accent); }
+.meta { margin-left: auto; display: flex; align-items: center; gap: 6px; flex: none; color: var(--fg-3); }
+.time { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-3); white-space: nowrap; font-size: 11.5px; }
+.snoozed { flex: none; }
+.star { color: var(--warn); flex: none; }
+.receipt { display: inline-flex; align-items: center; gap: 4px; color: var(--fg-3); }
+.receiptOk { color: var(--ok); }
+.subject { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--fg-2); }
+.unread .subject { color: var(--fg); font-weight: 500; }
+.tail { display: flex; align-items: center; gap: 6px; flex: none; color: var(--fg-3); }
+
+/* Foxmail inline gray pill thread count badge */
+.count {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--badge-bg);
+  color: var(--badge-fg);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+}
+.preview { color: var(--fg-3); font-size: 12px; overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; line-clamp: 1; line-height: 18px; max-height: 18px; }
+.preview2 { -webkit-line-clamp: 2; line-clamp: 2; max-height: 36px; }
+.acct { flex: none; width: 6px; height: 6px; border-radius: 1px; }
+
+.actions {
+  position: absolute; right: 10px; top: 9px; display: flex; gap: 2px; padding: 0 0 0 6px; isolation: isolate;
+  background-color: var(--plane-1);
+  opacity: 0; pointer-events: none; transition: opacity var(--dur-fast) var(--ease);
+}
+.actions::before { content: ""; position: absolute; inset: 0; z-index: -1; background-color: var(--row-tint); }
+.compact .actions { top: 16px; }
+.row:hover .actions, .row:focus-within .actions { opacity: 1; pointer-events: auto; }
+.row:hover .time, .row:hover .receipt { visibility: hidden; }

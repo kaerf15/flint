@@ -1,0 +1,21 @@
+.list { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: var(--s-2) 0 0; padding: 0; list-style: none; }
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  max-width: 280px;
+  height: 28px;
+  padding: 0 var(--s-1) 0 var(--s-2);
+  background: var(--active);
+  border-radius: var(--r-control);
+  color: var(--fg);
+}
+.icon { flex: none; color: var(--fg-3); }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.remove {
+  display: inline-flex; align-items: center; justify-content: center;
+  position: relative; width: 20px; height: 20px; padding: 0; border: 0; background: transparent; color: var(--fg-3); border-radius: var(--r-control);
+}
+/* The glyph stays small; the hit area is 24x24. */
+.remove::before { content: ""; position: absolute; inset: -2px; }
+.remove:hover { color: var(--fg); background: var(--active); }

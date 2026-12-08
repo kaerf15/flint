@@ -1,0 +1,16 @@
+.tip {
+  z-index: var(--z-tooltip);
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px 8px;
+  background: var(--plane-3);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-card);
+  font: 400 var(--text-body) / var(--lh-body) var(--font-ui);
+  color: var(--fg);
+  pointer-events: none;
+  white-space: nowrap;
+  animation: in var(--dur-fast) var(--ease);
+}
+@keyframes in { from { opacity: 0; } }
