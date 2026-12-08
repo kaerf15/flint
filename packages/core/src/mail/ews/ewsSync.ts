@@ -440,7 +440,17 @@ export class EwsAccountSync {
       if (batches.length > 0) await this.#afterBatches(batches);
       this.#setStatus({ state: "idle", lastSyncAt: this.#now() });
     } catch (error) {
-      log.debug("EWS fast inbox poll failed", { account: this.#o.accountId, reason: (error as Error).message });
+      if (this.#stopped) return;
+      const msg = (error as Error).message;
+      log.warn("EWS fast inbox poll failed", { account: this.#o.accountId, reason: msg });
+      this.#closeClient();
+      if (isAuthError(error)) {
+        // Hand off to the main sync loop so AUTH_RETRIES / backoff runs consistently.
+        this.#setStatus({ state: "error", error: msg });
+        this.#wake();
+        return;
+      }
+      this.#setStatus({ state: isNetworkError(error) ? "offline" : "error", error: msg });
     }
   }
 

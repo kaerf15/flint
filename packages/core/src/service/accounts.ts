@@ -131,12 +131,23 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
       const existing = store.getAccountByEmail(input.email);
       let account: Account;
       if (existing) {
-        // Signing in again: keep the mail, replace the credentials and server settings, reconnect.
-        account = store.updateAccount(existing.id, { ...working, provider, authKind: "password", enabled: true });
-        await saveCredentials(account.id, { password });
+        // Persist credentials before updating DB so a keychain failure never leaves partial state.
+        await saveCredentials(existing.id, { password });
+        account = store.updateAccount(existing.id, {
+          ...working,
+          ...(input.name ? { name: input.name } : {}),
+          provider,
+          authKind: "password",
+          enabled: true,
+        });
       } else {
         account = store.createAccount({ email: input.email, name: input.name, provider, authKind: "password", ...working });
-        await saveCredentials(account.id, { password });
+        try {
+          await saveCredentials(account.id, { password });
+        } catch (err) {
+          store.deleteAccount(account.id);
+          throw err;
+        }
       }
       await ctx.syncs.restart(account.id);
       changed(account.id);
@@ -163,8 +174,8 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
       } else if (serverChanged) {
         checked = await checkNewServer(before, patch);
       }
-      const account = store.updateAccount(id, checked);
       if (normalizedPassword !== undefined) await saveCredentials(id, { password: normalizedPassword });
+      const account = store.updateAccount(id, checked);
       if (normalizedPassword !== undefined || serverChanged || (patch.enabled !== undefined && patch.enabled !== before.enabled)) {
         await ctx.syncs.restart(id);
       }

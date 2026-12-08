@@ -30,9 +30,7 @@ export type ThreadRowProps = {
   onCheck?: (item: ThreadListItem) => void;
   onDragStart?: (item: ThreadListItem, e: DragEvent) => void;
   onPin: (item: ThreadListItem) => void;
-  onArchive: (item: ThreadListItem) => void;
   onTrash: (item: ThreadListItem) => void;
-  onSnooze: (item: ThreadListItem) => void;
 };
 
 function ThreadRowImpl({ item, compact, previewLines, avatars, accountColor, open, cursor, checked, selecting = false, now, onSelect, onCheck, onDragStart, onPin, onTrash }: ThreadRowProps) {

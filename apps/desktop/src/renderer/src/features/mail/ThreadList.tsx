@@ -14,6 +14,7 @@ import { emptyCopy } from "../../state/viewMeta";
 import { useThreadActions } from "../../state/useActions";
 import { flint } from "../../lib/api";
 import { describeEvent, detectMac } from "../../lib/shortcuts";
+import { useMinuteClock } from "../../lib/useMinuteClock";
 import { singleKeyShortcutsOn } from "../../shell/useGlobalShortcuts";
 import { BundleRow } from "./BundleRow";
 import { ListFooter } from "./ListFooter";
@@ -108,15 +109,10 @@ export function ThreadList() {
   const toast = useToast();
   const { triage, dialog } = useBundleTriage();
   const scrollRef = useRef<HTMLDivElement>(null);
-  const [now, setNow] = useState(() => Date.now());
+  const now = useMinuteClock();
   const [stickyAt, setStickyAt] = useState(-1);
   const pending = (status === "loading" || status === "idle") && entries.length === 0;
   const showSkeleton = useDelayedFlag(pending, SKELETON_DELAY_MS);
-
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
 
   const { density, previewLines, avatars, accountColors } = settings.appearance;
   const compact = density === "compact";
@@ -219,12 +215,10 @@ export function ThreadList() {
   const onBundle = useCallback((b: Bundle) => navStore.getState().openCategory(b.category), []);
   const onTriage = useCallback((b: Bundle, kind: "read" | "archive") => void triage(b.category, kind), [triage]);
   const onPin = useCallback((i: ThreadListItem) => void run({ type: "pin", pinned: !i.pinned }, [i.id]), [run]);
-  const onArchive = useCallback((i: ThreadListItem) => void run({ type: "archive" }, [i.id]), [run]);
   const onTrash = useCallback(
     (i: ThreadListItem) => (i.draft?.draftId != null ? void deleteDraftRow(i.draft.draftId, toast.show) : void run({ type: "trash" }, [i.id])),
     [run, toast.show],
   );
-  const onSnooze = useCallback((i: ThreadListItem) => openSnooze([i.id]), []);
   const menuHandlers = useMemo(
     () => ({
       run: (a: Parameters<typeof run>[0], ids: number[]) => void run(a, ids),
@@ -372,9 +366,7 @@ export function ThreadList() {
                   onCheck={onCheck}
                   onDragStart={startDrag}
                   onPin={onPin}
-                  onArchive={onArchive}
                   onTrash={onTrash}
-                  onSnooze={onSnooze}
                 />
               </ContextMenu>
             </div>

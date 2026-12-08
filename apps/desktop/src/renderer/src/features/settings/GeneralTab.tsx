@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import clsx from "clsx";
 import type { Settings } from "@flint/core";
 import { flint } from "../../lib/api";
@@ -49,6 +49,15 @@ const REMOTE_IMAGE_OPTIONS: { value: Settings["inbox"]["remoteImages"]; label: s
   { value: "never", label: "默认不加载远程图片" },
 ];
 
+function isValidHttpUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
 export function GeneralTab() {
   const { settings, save } = useSettingsStore();
   const toast = useToast();
@@ -56,6 +65,23 @@ export function GeneralTab() {
   const [regrouping, setRegrouping] = useState(false);
   const [receiptsEndpoint, setReceiptsEndpoint] = useState(settings.receipts.endpoint);
   const [testingNotify, setTestingNotify] = useState(false);
+
+  useEffect(() => {
+    setReceiptsEndpoint(settings.receipts.endpoint);
+  }, [settings.receipts.endpoint]);
+
+  const commitReceiptsEndpoint = () => {
+    const trimmed = receiptsEndpoint.trim();
+    if (trimmed === settings.receipts.endpoint) return;
+    if (trimmed && !isValidHttpUrl(trimmed)) {
+      toast.show({ message: "请输入以 https:// 或 http:// 开头的有效回执服务地址。", level: "error" });
+      setReceiptsEndpoint(settings.receipts.endpoint);
+      return;
+    }
+    void save({ receipts: { endpoint: trimmed } }).then(() => {
+      toast.show({ message: trimmed ? "已保存回执服务地址" : "已清空回执服务地址" });
+    });
+  };
 
   const showAvatars = settings.appearance.avatars !== "off";
   const showAlerts = settings.notifications.enabled;
@@ -229,9 +255,12 @@ export function GeneralTab() {
                 placeholder="自建回执服务地址（如 https://receipts.example.com）"
                 value={receiptsEndpoint}
                 onChange={(e) => setReceiptsEndpoint(e.target.value)}
-                onBlur={() => {
-                  const trimmed = receiptsEndpoint.trim();
-                  if (trimmed !== settings.receipts.endpoint) void save({ receipts: { endpoint: trimmed } });
+                onBlur={commitReceiptsEndpoint}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.currentTarget.blur();
+                    commitReceiptsEndpoint();
+                  }
                 }}
               />
             </>
@@ -299,7 +328,7 @@ export function GeneralTab() {
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
-          <span className={styles.mutedNote}>新账号首次同步仅拉取该时间范围，更早历史在列表底部按需点击载入或搜索服务器。</span>
+          <span className={styles.mutedNote}>新账户首次同步仅拉取该时间范围，更早历史在列表底部按需点击载入或搜索服务器。</span>
         </div>
       </div>
 

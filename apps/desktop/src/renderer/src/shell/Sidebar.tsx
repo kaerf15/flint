@@ -23,7 +23,7 @@ const SYNCABLE_VIEWS = new Set(["inbox", "folder", "sent", "archive", "pinned", 
 type Props = { rail: boolean; onNavigated?: () => void };
 
 export function Sidebar({ rail, onNavigated }: Props) {
-  const { sidebar, accounts } = useApp();
+  const { sidebar, accounts, settings } = useApp();
   const nav = useNav(
     useShallow((s) => ({
       view: s.view,
@@ -84,8 +84,9 @@ export function Sidebar({ rail, onNavigated }: Props) {
     onNavigated?.();
     if (target.view === "contacts") return;
     void listStore.getState().refresh();
-    // Only trigger a background IMAP sync when navigating to a synced mail folder (not local views like drafts/activity/receipts).
+    // Only trigger a background sync when navigating to a synced mail folder and auto-sync isn't set to manual-only.
     if (!SYNCABLE_VIEWS.has(target.view)) return;
+    if ((settings.sync.pollIntervalMinutes ?? 15) <= 0) return;
     const now = Date.now();
     const anySyncing = sidebar?.accounts.some((a) => (!target.accountId || a.account.id === target.accountId) && a.sync.state === "syncing");
     if (!anySyncing && now - lastSyncTrigger.current > 10_000) {
@@ -318,7 +319,16 @@ export function Sidebar({ rail, onNavigated }: Props) {
         ) : !multi ? (
           (() => {
             const only = accounts[0]!;
-            const acctFolders = moreFolders(sidebarAccounts.find((a) => a.account.id === only.id)?.folders ?? []);
+            const acctMeta = sidebarAccounts.find((a) => a.account.id === only.id);
+            const acctFolders = moreFolders(acctMeta?.folders ?? []);
+            const sync = acctMeta?.sync;
+            const statusTitle = sync?.state === "auth_error"
+              ? "需要重新登录"
+              : sync?.state === "offline"
+                ? "当前离线，请检查网络或代理设置"
+                : sync?.state === "error"
+                  ? (sync.error || "同步失败")
+                  : null;
             const open = isAccountExpanded(only.id);
             return (
               <div className={styles.accountBlock}>
@@ -331,6 +341,13 @@ export function Sidebar({ rail, onNavigated }: Props) {
                   >
                     <ChevronRight size={12} strokeWidth={1.8} className={clsx(styles.accountCaret, open && styles.accountCaretOpen)} aria-hidden />
                     <span className={styles.accountName} title={only.email}>{only.email}</span>
+                    {statusTitle ? (
+                      <span
+                        className={clsx(styles.accountStatusDot, sync?.state === "auth_error" ? styles.accountStatusDanger : styles.accountStatusWarn)}
+                        title={statusTitle}
+                        aria-label={statusTitle}
+                      />
+                    ) : null}
                   </button>
                 </ContextMenu>
                 {open ? <div className={styles.group}>{renderCoreFolders(undefined, 1, acctFolders, false)}</div> : null}
@@ -339,7 +356,16 @@ export function Sidebar({ rail, onNavigated }: Props) {
           })()
         ) : (
           accounts.map((acct) => {
-            const acctFolders = moreFolders(sidebarAccounts.find((a) => a.account.id === acct.id)?.folders ?? []);
+            const acctMeta = sidebarAccounts.find((a) => a.account.id === acct.id);
+            const acctFolders = moreFolders(acctMeta?.folders ?? []);
+            const sync = acctMeta?.sync;
+            const statusTitle = sync?.state === "auth_error"
+              ? "需要重新登录"
+              : sync?.state === "offline"
+                ? "当前离线，请检查网络或代理设置"
+                : sync?.state === "error"
+                  ? (sync.error || "同步失败")
+                  : null;
             const open = isAccountExpanded(acct.id);
             return (
               <div key={acct.id} className={styles.accountBlock}>
@@ -352,6 +378,13 @@ export function Sidebar({ rail, onNavigated }: Props) {
                   >
                     <ChevronRight size={12} strokeWidth={1.8} className={clsx(styles.accountCaret, open && styles.accountCaretOpen)} aria-hidden />
                     <span className={styles.accountName} title={acct.email}>{acct.email}</span>
+                    {statusTitle ? (
+                      <span
+                        className={clsx(styles.accountStatusDot, sync?.state === "auth_error" ? styles.accountStatusDanger : styles.accountStatusWarn)}
+                        title={statusTitle}
+                        aria-label={statusTitle}
+                      />
+                    ) : null}
                   </button>
                 </ContextMenu>
                 {open ? <div className={styles.group}>{renderCoreFolders(acct.id, 1, acctFolders, true)}</div> : null}
@@ -411,7 +444,7 @@ export function Sidebar({ rail, onNavigated }: Props) {
           <>
             <Button variant="ghost" onClick={() => setNewFolderAccount(null)}>取消</Button>
             <Button variant="accent" disabled={creatingFolder || !newFolderName.trim()} onClick={() => void createFolder()}>
-              {creatingFolder ? "创建中…" : "好"}
+              {creatingFolder ? "创建中…" : "创建"}
             </Button>
           </>
         }

@@ -27,10 +27,13 @@ const INITIAL_HEIGHT = 24;
 /** Heights of frames seen before, so reopening a message starts at its real size and nothing below it moves. */
 const MAX_HEIGHTS = 300;
 const heights = new Map<string, number>();
-function docKey(srcDoc: string): string {
+function widthBucket(width: number): number {
+  return width > 0 ? Math.round(width / 32) * 32 : 0;
+}
+function docKey(srcDoc: string, width = 0): string {
   let h = 5381;
   for (let i = 0; i < srcDoc.length; i++) h = ((h << 5) + h + srcDoc.charCodeAt(i)) | 0;
-  return `${srcDoc.length}:${h}`;
+  return `${srcDoc.length}:${h}:${widthBucket(width)}`;
 }
 function rememberHeight(key: string, px: number): void {
   heights.delete(key);
@@ -51,15 +54,14 @@ export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, tit
     [html, allowRemoteImages, frameColors, scheme, padding],
   );
 
-  const key = useMemo(() => docKey(srcDoc), [srcDoc]);
-  const [height, setHeight] = useState(() => heights.get(key) ?? INITIAL_HEIGHT);
+  const [height, setHeight] = useState(() => heights.get(docKey(srcDoc, ref.current?.clientWidth ?? 0)) ?? INITIAL_HEIGHT);
   const readyRef = useRef(onReady);
   readyRef.current = onReady;
 
   useEffect(() => {
     const frame = ref.current;
     if (!frame) return;
-    const known = heights.get(key);
+    const known = heights.get(docKey(srcDoc, frame.clientWidth));
     if (known !== undefined) {
       setHeight(known);
       readyRef.current?.();
@@ -82,7 +84,7 @@ export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, tit
     const stopHeight = observeFrameHeight(frame, (px) => {
       if (!loaded) return;
       setHeight(px);
-      rememberHeight(key, px);
+      rememberHeight(docKey(srcDoc, frame.clientWidth), px);
       announce();
     });
     let stopLinks = () => {};
@@ -102,7 +104,7 @@ export function MailFrame({ html, allowRemoteImages, colors, sheet, padding, tit
       stopImages();
       stopHeight();
     };
-  }, [srcDoc, key, onLink]);
+  }, [srcDoc, onLink]);
 
   return (
     <iframe

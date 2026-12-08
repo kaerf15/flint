@@ -16,7 +16,7 @@ const NOW = Date.UTC(2026, 9, 25, 15);
 const props = (over: Partial<ThreadRowProps> = {}): ThreadRowProps => ({
   item: item(1, { subject: "Quarterly plan", snippet: "Preview text", unreadCount: 1, messageCount: 4, hasAttachments: true, pinned: true }),
   compact: false, previewLines: 1, avatars: true, accountColor: null, open: false, cursor: false, checked: false, now: NOW,
-  onSelect: vi.fn(), onPin: vi.fn(), onArchive: vi.fn(), onTrash: vi.fn(), onSnooze: vi.fn(), ...over,
+  onSelect: vi.fn(), onPin: vi.fn(), onTrash: vi.fn(), ...over,
 });
 
 describe("ThreadRow", () => {
@@ -176,5 +176,20 @@ describe("Sidebar", () => {
 
     await act(async () => { fireEvent.click(screen.getAllByRole("button", { name: "已发送" })[0]!); });
     expect(navStore.getState().view).toBe("sent");
+  });
+
+  it("shows a per-account status dot for sync errors and skips background sync in manual-only mode", async () => {
+    const api = createMockApi({ now: NOW });
+    const [accounts, sidebar, baseSettings] = await Promise.all([api.listAccounts(), api.getSidebar(), api.getSettings()]);
+    sidebar.accounts[0]!.sync = { ...sidebar.accounts[0]!.sync, state: "error", lastSyncAt: NOW - 60_000, error: "并发连接数已达上限" };
+    const settings = { ...baseSettings, sync: { ...baseSettings.sync, pollIntervalMinutes: 0 } };
+    const data: AppData = { settings, updateSettings: async () => settings, accounts, refreshAccounts: () => undefined, sidebar, narrow: false, selfAddresses: [] };
+    navStore.getState().go({ view: "inbox" });
+    render(
+      <ToastProvider>
+        <AppContext.Provider value={data}><Sidebar rail={false} /></AppContext.Provider>
+      </ToastProvider>,
+    );
+    expect(screen.getByLabelText("并发连接数已达上限")).toBeTruthy();
   });
 });

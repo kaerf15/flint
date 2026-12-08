@@ -1,4 +1,4 @@
-import { memo, useState } from "react";
+import { memo } from "react";
 import { Forward, MoreHorizontal, Reply, ReplyAll } from "lucide-react";
 import clsx from "clsx";
 import type { MessageView } from "@flint/core";
@@ -65,7 +65,7 @@ function CollapsedMessage({ message: m, onToggle, now }: Props) {
   const receipt = receiptOf(m);
   return (
     <button type="button" className={clsx(styles.collapsed, !m.seen && styles.unread)} aria-expanded={false} onClick={() => onToggle(m.id)}>
-      <Avatar address={sender.address} name={sender.name} size={24} {...avatar} />
+      <Avatar address={sender.address} name={m.isFromMe ? "我" : sender.name} size={24} {...avatar} />
       <span className={styles.cName}>{name}</span>
       <span className={styles.cSnippet}>{m.snippet || m.subject || "点击查看邮件内容"}</span>
       {receipt ? <ReceiptCheck marker={receipt.marker} detail={receipt.detail} /> : null}
@@ -76,9 +76,7 @@ function CollapsedMessage({ message: m, onToggle, now }: Props) {
 
 function ExpandedMessage({ message: m, multiMessage = true, selfAddresses, onToggle, onUpdated }: Props) {
   const toast = useToast();
-  // "Show original" needs the adapted HTML; work it out only once the ... menu is opened (the body has its own copy).
-  const [menuOpened, setMenuOpened] = useState(false);
-  const appearance = useMailAppearance(m, menuOpened);
+  const appearance = useMailAppearance(m);
   const sender = senderOf(m);
   const name = m.isFromMe ? "我" : displayName(sender);
   const avatar = m.isFromMe ? { accountId: m.accountId } : {};
@@ -123,8 +121,8 @@ function ExpandedMessage({ message: m, multiMessage = true, selfAddresses, onTog
   const act = (e: React.MouseEvent) => e.stopPropagation();
   return (
     <article className={clsx(styles.card, styles.message)} aria-label={`来自 ${name} 的邮件`} data-message-card>
-      <header className={styles.head} onClick={() => onToggle(m.id)}>
-        <Avatar address={sender.address} name={sender.name} size={32} className={styles.headAvatar} {...avatar} />
+      <header className={clsx(styles.head, multiMessage && styles.headCollapsible)} onClick={multiMessage ? () => onToggle(m.id) : undefined}>
+        <Avatar address={sender.address} name={m.isFromMe ? "我" : sender.name} size={32} className={styles.headAvatar} {...avatar} />
         <div className={styles.headText}>
           {sender.address ? (
             <PersonCard
@@ -144,12 +142,12 @@ function ExpandedMessage({ message: m, multiMessage = true, selfAddresses, onTog
         <div className={styles.headRight} onClick={act}>
           {receipt ? <ReceiptCheck marker={receipt.marker} detail={receipt.detail} className={styles.headCheck} /> : null}
           <time className={clsx("t-data", styles.time)} dateTime={new Date(m.date).toISOString()}>{formatFullDate(m.date)}</time>
-          <Menu items={menu} placement="bottom-end" trigger={<IconButton size={24} label="更多" onPointerDown={() => setMenuOpened(true)} onKeyDown={() => setMenuOpened(true)}><MoreHorizontal size={14} strokeWidth={1.5} /></IconButton>} />
+          <Menu items={menu} placement="bottom-end" trigger={<IconButton size={24} label="更多"><MoreHorizontal size={14} strokeWidth={1.5} /></IconButton>} />
         </div>
       </header>
       <CodeBanner badge={m.verificationCode} />
       {m.invite ? <InviteCard message={m} onUpdated={onUpdated} /> : null}
-      {m.invite ? <OriginalToggle><MessageBody message={m} onUpdated={onUpdated} /></OriginalToggle> : <MessageBody message={m} onUpdated={onUpdated} />}
+      {m.invite ? <OriginalToggle><MessageBody message={m} appearance={appearance} onUpdated={onUpdated} /></OriginalToggle> : <MessageBody message={m} appearance={appearance} onUpdated={onUpdated} />}
       <AttachmentTiles attachments={m.invite ? m.attachments.filter((a) => !isCalendarFile(a)) : m.attachments} />
       {m.receipt ? <ReceiptPanel receipt={m.receipt} /> : null}
       {multiMessage ? (

@@ -36,7 +36,7 @@ const serverDraft = item(9, {
 
 const rowProps = (over: Partial<ThreadRowProps> = {}): ThreadRowProps => ({
   item: localDraft, compact: false, previewLines: 1, avatars: true, accountColor: null, open: false, cursor: false, checked: false, now: NOW,
-  onSelect: vi.fn(), onPin: vi.fn(), onArchive: vi.fn(), onTrash: vi.fn(), onSnooze: vi.fn(), ...over,
+  onSelect: vi.fn(), onPin: vi.fn(), onTrash: vi.fn(), ...over,
 });
 
 describe("draft rows", () => {

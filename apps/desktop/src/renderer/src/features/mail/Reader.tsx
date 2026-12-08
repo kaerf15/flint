@@ -6,6 +6,7 @@ import { flint } from "../../lib/api";
 import { formatPresetTime } from "../../lib/time";
 import { Badge, Button, Dialog, IconButton, Skeleton, useToast } from "../../ui";
 import { displayName } from "../../lib/format";
+import { useMinuteClock } from "../../lib/useMinuteClock";
 import { useApp } from "../../state/AppContext";
 import { replyTarget } from "../../state/compose";
 import { listStore } from "../../state/listStore";
@@ -124,16 +125,6 @@ function UnsubscribeDialog({ message, open, onClose }: { message: MessageView; o
       <p className="t-body">{message.unsubscribe ? unsubscribeExplanation(message.unsubscribe) : null}</p>
     </Dialog>
   );
-}
-
-/** The current time, refreshed once a minute: enough for "3:49 PM" and "Tue" labels, and stable between renders. */
-function useMinuteClock(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(t);
-  }, []);
-  return now;
 }
 
 const REVEAL_TIMEOUT_MS = 700;

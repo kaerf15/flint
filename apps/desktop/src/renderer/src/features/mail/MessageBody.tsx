@@ -6,7 +6,7 @@ import { flint } from "../../lib/api";
 import { MailFrame, Skeleton, useToast } from "../../ui";
 import { useResolvedTheme } from "../../lib/theme";
 import { useFrameGate } from "./frameGate";
-import { useMailAppearance } from "./mailAppearance";
+import { useMailAppearance, type MailAppearance } from "./mailAppearance";
 import { splitQuoted, splitQuotedHtml } from "./quotedText";
 import styles from "./Message.module.css";
 
@@ -62,7 +62,7 @@ function blockedText(message: MessageView): string {
   return message.hasTrackers ? "已拦截远程图片并移除了追踪像素。" : "已拦截远程图片。";
 }
 
-export function MessageBody({ message, onUpdated }: { message: MessageView; onUpdated: () => void }) {
+export function MessageBody({ message, appearance: providedAppearance, onUpdated }: { message: MessageView; appearance?: MailAppearance; onUpdated: () => void }) {
   const toast = useToast();
   const [fetched, setFetched] = useState<MessageView | null>(null);
   const [fetchError, setFetchError] = useState(false);
@@ -90,7 +90,10 @@ export function MessageBody({ message, onUpdated }: { message: MessageView; onUp
     return () => { alive = false; };
   }, [missingBody, message.id, attempt]);
 
-  const appearance = useMailAppearance(active);
+  // Reuse the parent card's appearance when the message body was already present; compute locally only if fetched lazily or mounted standalone.
+  const canReuse = providedAppearance !== undefined && active === message;
+  const fallbackAppearance = useMailAppearance(active, !canReuse);
+  const appearance = canReuse ? providedAppearance : fallbackAppearance;
   const [loaded, setLoaded] = useState(false);
   // Under "safe", core already replaced every image it held back, so the frame may load the ones left.
   const allowed = active.remoteImages === "allowed" || active.safeImages === true || loaded;

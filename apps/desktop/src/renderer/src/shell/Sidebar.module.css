@@ -152,6 +152,18 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.accountStatusDot {
+  flex: none;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+.accountStatusWarn {
+  background: var(--warn);
+}
+.accountStatusDanger {
+  background: var(--danger);
+}
 
 .section {
   margin-top: 12px;

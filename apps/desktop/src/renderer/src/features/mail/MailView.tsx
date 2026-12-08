@@ -36,7 +36,8 @@ export function MailView() {
   useMailList(true);
 
   const sync = useMemo(() => syncSummary(sidebar), [sidebar]);
-  const nonAuthProblems = !sync.syncing ? sync.problems.filter((p) => !p.needsSignIn) : [];
+  // syncSummary only lists accounts whose own state is error/offline/auth_error, so another account syncing must not hide a broken account's banner.
+  const nonAuthProblems = sync.problems.filter((p) => !p.needsSignIn);
   const nonAuthProblem = (accountId ? nonAuthProblems.find((p) => p.accountId === accountId) : undefined) ?? nonAuthProblems[0];
   const activeFilter = listFilter !== "all" && filterable({ view, search, searchOpen }) ? ACTIVE_FILTER_LABEL[listFilter] : null;
 
