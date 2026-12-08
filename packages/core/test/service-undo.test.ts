@@ -85,7 +85,7 @@ describe("optimistic actions", () => {
     expect(s.store.listThreads({ view: "inbox" }).items.map((t) => t.id)).toEqual([s.threadId]);
     const types = s.events.map((e) => e.type);
     expect(types).toEqual(["mail_changed", "mail_changed", "toast"]);
-    expect(s.events[2]).toMatchObject({ type: "toast", level: "error", message: "Couldn't archive. The change was undone." });
+    expect(s.events[2]).toMatchObject({ type: "toast", level: "error", message: "无法完成「archive」，已撤回本地更改。" });
     expect(s.undo.size).toBe(0);
   });
 

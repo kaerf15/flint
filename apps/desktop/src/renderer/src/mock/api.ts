@@ -9,7 +9,6 @@ import { mockConflicts, mockListInvites, mockRsvp } from "./invites";
 import { ALL_CONTACTS } from "./people";
 import { mockAvatarApi } from "./avatars";
 import { mockCategoryApi } from "./categories";
-import { mockSparkApi } from "./spark";
 import { buildState } from "./seed";
 import { deepMerge, liveDrafts, nextId, type MThread, type MockState } from "./state";
 import { hiddenAccounts, isQueuedDraft, matchesSearch, parseSearch, queryThreads, sortedOlder, unreadCount, withCode } from "./threads";
@@ -399,8 +398,7 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     },
     async deleteSignature(id) { state.signatures = state.signatures.filter((s) => s.id !== id); },
     ...mockAvatarApi(state, emit),
-    async sendTestNotification() { emit({ type: "toast", level: "info", message: "Test notification sent." }); },
-    ...mockSparkApi(state, now, () => nextId(state, "sig") + 100, emit),
+    async sendTestNotification() { emit({ type: "toast", level: "info", message: "已发送测试通知" }); },
     async listTemplates() { return state.templates; },
     async saveTemplate(t) {
       const saved = { ...t, id: t.id ?? nextId(state, "tpl") + 100 };

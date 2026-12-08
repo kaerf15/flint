@@ -1,7 +1,7 @@
 import { simpleParser } from "mailparser";
 import { decodeIcs, isCalendarAttachment, MAX_ICS_BYTES, ownAddressesOf, parseAndStore } from "../../calendar/capture";
 import { logger } from "../../log";
-import type { ParsedSearch } from "../../search";
+import { inTargets, type ParsedSearch } from "../../search";
 import type { Store } from "../../store";
 import type { IngestAttachment, IngestMessage } from "../../store/types";
 import { FlintError, type Account, type AccountId, type Folder, type FlintEvent, type MailboxRole, type SyncStatus, type ThreadId } from "../../types";
@@ -240,7 +240,11 @@ export class EwsAccountSync {
     const queryString = buildEwsQueryString(parsed);
     if (!queryString) return { found: 0, added: 0 };
     const client = await this.getClient();
-    const folders = store.listFolders(accountId).filter((f) => f.role === "inbox" || f.role === "sent" || f.role === "archive" || f.role === null);
+    const { roles, names } = inTargets(parsed);
+    const allFolders = store.listFolders(accountId);
+    const folders = roles.length || names.length
+      ? allFolders.filter((f) => (f.role !== null && roles.includes(f.role)) || names.includes(f.name.toLowerCase()))
+      : allFolders.filter((f) => f.role === "inbox" || f.role === "sent" || f.role === "archive" || f.role === null);
     const total = { found: 0, added: 0 };
 
     for (const folder of folders) {
@@ -266,6 +270,7 @@ export class EwsAccountSync {
       const itemIds: { uid: number; itemId: string }[] = [];
       for (const uid of t.uids) {
         const m = store.findByFolderUid(t.folderId, uid);
+        // EWS stores its ItemId in the shared gmMsgid column.
         if (m?.gmMsgid) itemIds.push({ uid: m.uid, itemId: m.gmMsgid });
       }
       if (itemIds.length === 0) continue;
@@ -415,7 +420,9 @@ export class EwsAccountSync {
 
   #ensureInboxPoll(): void {
     if (this.#stopped || this.#inboxPollTimer || this.#effectivePollMs() <= 0) return;
-    const ms = this.#o.inboxPollMs ?? 20_000;
+    const base = this.#o.inboxPollMs ?? 20_000;
+    if (base <= 0) return;
+    const ms = base >= 10_000 ? Math.round(base * (0.9 + Math.random() * 0.2)) : base;
     this.#inboxPollTimer = setInterval(() => {
       if (this.#stopped || this.#inboxFastRunning || this.#activeSync || this.#effectivePollMs() <= 0) return;
       this.pokeInbox();

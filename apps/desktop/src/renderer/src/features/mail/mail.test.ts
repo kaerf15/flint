@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hasRemoteImages, initialExpanded, splitQuoted, wordCount } from "./quotedText";
+import { hasRemoteImages, initialExpanded, splitQuoted } from "./quotedText";
 import { activeLabelIndex, rowOffsets } from "./stickyLabel";
 import { rowAvatar, rowSender, rowTime } from "./rowText";
 import { rowMenuItems } from "./rowMenu";
@@ -25,11 +25,6 @@ describe("splitQuoted", () => {
 });
 
 describe("message helpers", () => {
-  it("counts words from text or stripped html", () => {
-    expect(wordCount({ text: "a b  c", html: null })).toBe(3);
-    expect(wordCount({ text: null, html: "<style>x{}</style><p>one two</p>" })).toBe(2);
-    expect(wordCount({ text: null, html: null })).toBe(0);
-  });
   it("detects remote images", () => {
     expect(hasRemoteImages('<img src="https://a.test/x.png">')).toBe(true);
     expect(hasRemoteImages('<img src="data:image/png;base64,AA">')).toBe(false);

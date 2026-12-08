@@ -40,7 +40,7 @@ metadata:
 
 Flint is the user's Mac mail app. The \`flint\` command talks to the running app, so it sees the same
 accounts and mail the user sees. If a command exits with code 2, Flint isn't running: ask the user to open it.
-If \`flint\` isn't found, ask the user to open Settings → Agents (设置 → 智能体) and click Install flint command in Flint.
+If \`flint\` isn't found, ask the user to open Settings → Agents (设置 → 智能体) and click 「安装 flint 命令」 in Flint.
 
 Run \`flint agents\` once for the full guide (IDs, JSON shapes, exit codes, the approval flow).
 Pass \`--as <your name>\` (for example \`--as claude-code\`) so the user sees who did what in Agent Activity,
@@ -50,8 +50,9 @@ and \`--json\` when you need to parse output.
 
 \`\`\`sh
 flint status                                  # accounts, sync state, counts
-flint list --unread --limit 25                # inbox threads; --view sent|drafts|archive|pinned|snoozed|trash|spam; --category people|notifications|newsletters
-flint search "from:carla has:attachment"      # from: to: cc: subject: in: is:unread before:YYYY-MM-DD; --server for older mail
+flint sync [id|email]                         # trigger immediate sync (all or one account)
+flint list --unread --limit 25                # inbox threads; --view sent|drafts|archive|pinned|snoozed|trash|spam|blocked; --category people|notifications|newsletters; --account <email>
+flint search "from:carla has:attachment"      # from: to: cc: subject: in: account: is:unread before:YYYY-MM-DD; --account <email>; --server for older mail
 flint read <threadId>                         # the whole thread as text, with message and attachment ids
 flint attachment <attachmentId>               # saves the file and prints its path
 flint export <messageId>                      # exports raw .eml to Downloads (or --out <path>)
@@ -89,6 +90,7 @@ flint forward <threadId> --to a@b.co --body "FYI"
 flint draft --to a@b.co --subject "Hi" --body-file note.txt
 flint drafts                                       # list drafts; delete with: flint draft-delete <draftId>
 flint send <draftId>                               # queues the draft; --at tomorrow to send later
+flint send --to a@b.co --subject "Hi" --body "Hello" [--account <email>]  # draft and send in one step
 flint queue                                        # inspect pending/awaiting-approval sends; cancel with: flint cancel <id>
 \`\`\`
 

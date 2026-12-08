@@ -6,7 +6,7 @@ import { parseSearch } from "@flint/core/search/parse";
 import { formatAddresses, messageBody } from "../text";
 import { formatFull, formatShort } from "../time";
 
-const VIEWS = ["inbox", "pinned", "sent", "drafts", "archive", "trash", "spam", "snoozed"] as const;
+const VIEWS = ["inbox", "pinned", "sent", "drafts", "archive", "trash", "spam", "snoozed", "blocked"] as const;
 const CATEGORIES: Category[] = ["people", "notifications", "newsletters"];
 
 export type ListOpts = { view?: string; account?: string; unread?: boolean; focused?: boolean; category?: string; limit?: string };
@@ -55,15 +55,16 @@ export function unrecognizedOperators(query: string): string[] {
     .map((t) => `${t.negated ? "-" : ""}${t.text}`);
 }
 
-export async function search(ctx: Ctx, query: string, opts: { limit?: string; server?: boolean }): Promise<void> {
+export async function search(ctx: Ctx, query: string, opts: { account?: string; limit?: string; server?: boolean }): Promise<void> {
   if (!query.trim()) throw new FlintError("invalid", `Give a search query. Supported: ${OPERATORS}.`);
   const unknown = unrecognizedOperators(query);
   if (unknown.length) ctx.warn(`Warning: not a search operator, treated as plain text: ${unknown.join(", ")}. Supported: ${OPERATORS}.`);
+  const accountId = await resolveAccountId(ctx, opts.account);
   if (opts.server) {
-    const found = await ctx.client.searchServer(query);
+    const found = await ctx.client.searchServer(query, accountId);
     if (found.added > 0) ctx.warn(`Fetched ${plural(found.added, "older message")} from the mail server.`);
   }
-  const page = await ctx.client.listThreads({ view: "search", search: query, limit: parseLimit(opts.limit, 25) });
+  const page = await ctx.client.listThreads({ view: "search", search: query, accountId, limit: parseLimit(opts.limit, 25) });
   emit(ctx, page, (p) => threadTable(ctx, p.items));
 }
 

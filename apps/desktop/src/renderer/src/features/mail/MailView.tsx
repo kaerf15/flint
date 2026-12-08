@@ -36,7 +36,8 @@ export function MailView() {
   useMailList(true);
 
   const sync = useMemo(() => syncSummary(sidebar), [sidebar]);
-  const nonAuthProblem = !sync.syncing ? sync.problems.find((p) => !p.needsSignIn) : undefined;
+  const nonAuthProblems = !sync.syncing ? sync.problems.filter((p) => !p.needsSignIn) : [];
+  const nonAuthProblem = (accountId ? nonAuthProblems.find((p) => p.accountId === accountId) : undefined) ?? nonAuthProblems[0];
   const activeFilter = listFilter !== "all" && filterable({ view, search, searchOpen }) ? ACTIVE_FILTER_LABEL[listFilter] : null;
 
   return (
@@ -73,12 +74,14 @@ export function MailView() {
           {nonAuthProblem ? (
             <div className={styles.syncNotice} role="status">
               <TriangleAlert size={13} strokeWidth={1.6} className={styles.syncNoticeIcon} aria-hidden />
-              <span className={styles.syncNoticeText} title={nonAuthProblem.message}>同步异常：{nonAuthProblem.message}</span>
+              <span className={styles.syncNoticeText} title={`${nonAuthProblem.email}：${nonAuthProblem.message}`}>
+                {nonAuthProblem.email}：{nonAuthProblem.message}
+              </span>
               <button
                 type="button"
                 className={styles.syncRetry}
                 onClick={() => {
-                  void flint.syncNow(accountId).catch(() => {});
+                  void flint.syncNow(nonAuthProblem.accountId).catch(() => {});
                   void listStore.getState().refresh();
                 }}
               >

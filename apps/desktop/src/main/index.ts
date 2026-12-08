@@ -22,7 +22,6 @@ import { watchNetworkChanges, type NetworkWatcher } from "./network-watcher";
 import { createPlatform, resolveDataDir } from "./platform";
 import { createRequestFilter, receiptsHostFromEndpoint } from "./request-filter";
 import { secureSession } from "./security";
-import { applyDefaultReceiptsEndpoint } from "./receipts-default";
 import { bootstrapService } from "./service";
 import { createUpdateController, type UpdateController, type UpdateMode } from "./updater";
 import { createMainWindow, focusWindow, isMac } from "./window";
@@ -225,7 +224,6 @@ async function main(): Promise<void> {
   service = result.service;
   if (result.mock) log.warn("running with the mock service");
   else {
-    await applyDefaultReceiptsEndpoint(service, dataDir);
     // Keep an installed flint skill in step with this version's command.
     try {
       const changed = refreshSkill(homedir(), app.getVersion());

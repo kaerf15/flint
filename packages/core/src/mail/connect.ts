@@ -168,10 +168,13 @@ export function describeConnectError(error: unknown, what: "IMAP" | "SMTP", host
   // Server responses (e.g. Gmail's "[AUTHENTICATIONFAILED] Invalid credentials") carry no secrets and explain failures.
   log.warn("connection failed", { what, code, response: (e.responseText ?? e.message ?? "").slice(0, 300) });
   // Temporary refusals arrive as login failures too; they must not look like a wrong password.
+  if (isConnectionLimitError(error)) {
+    return new FlintError("network", `${what} 并发连接数已达上限（可能有其他客户端占用连接），Flint 将自动重试。`);
+  }
   const transient = /^(UNAVAILABLE|OVERQUOTA|INUSE|LIMIT)$/i.test(e.serverResponseCode ?? "")
-    || /too many (simultaneous )?connections|temporar|try again|unavailable|overquota|rate limit/i.test(text)
+    || /temporar|try again|unavailable|overquota|rate limit/i.test(text)
     || (typeof e.responseCode === "number" && e.responseCode >= 400 && e.responseCode < 500);
-  if (transient) return new FlintError("network", `The ${what} server is busy or temporarily unavailable. Flint will try again.`);
+  if (transient) return new FlintError("network", `${what} 服务器繁忙或暂时不可用，Flint 将自动重试。`);
   // Gmail answers "Lookup failed" when the Google account has no Gmail mailbox. That is not a wrong password.
   if (isLookupFailure(error)) return new FlintError("auth", `The ${what} server has no mailbox for this account.`);
   if (e.authenticationFailed || /AUTH/i.test(code) || /auth|credentials|login/i.test(e.responseText ?? e.message ?? "")) {

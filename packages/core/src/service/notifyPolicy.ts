@@ -27,27 +27,27 @@ const cut = (s: string): string => {
   return t.length > PREVIEW_CHARS ? `${t.slice(0, PREVIEW_CHARS - 1).trimEnd()}...` : t;
 };
 
-const senderOf = (e: NewMailEvent): string => e.from.name.trim() || e.from.address || "Someone";
+const senderOf = (e: NewMailEvent): string => e.from.name.trim() || e.from.address || "未知发件人";
 
 function single(n: NotifySettings, e: NewMailEvent): NotifyRequest {
   const base = { threadId: e.threadId, group: `thread-${e.threadId}`, actions: true, sound: soundFor(n) };
-  if (n.preview === "none") return { ...base, title: "New mail", body: "" };
-  const subject = e.subject.trim() || "(No subject)";
+  if (n.preview === "none") return { ...base, title: "新邮件", body: "" };
+  const subject = e.subject.trim() || "(无主题)";
   const line = n.preview === "sender_subject_line" && e.snippet ? `\n${cut(e.snippet)}` : "";
   return { ...base, title: senderOf(e), body: `${subject}${line}` };
 }
 
-/** "Ann", "Ann and Bo", "Ann, Bo and 2 others" over distinct senders in arrival order. */
+/** "Ann"、"Ann 和 Bo"、"Ann、Bo 等 4 人" over distinct senders in arrival order. */
 function senderList(events: NewMailEvent[]): string {
   const names = [...new Set(events.map(senderOf))];
   if (names.length === 1) return names[0]!;
-  if (names.length === 2) return `${names[0]} and ${names[1]}`;
-  return `${names[0]}, ${names[1]} and ${names.length - 2} others`;
+  if (names.length === 2) return `${names[0]} 和 ${names[1]}`;
+  return `${names[0]}、${names[1]} 等 ${names.length} 人`;
 }
 
 /**
  * One alert for a burst of new mail. A burst in a single thread is shown as that thread's latest message; several threads
- * collapse into a "N new messages" summary that replaces any earlier summary. Returns null when nothing should alert.
+ * collapse into a "N 封新邮件" summary that replaces any earlier summary. Returns null when nothing should alert.
  */
 export function alertFor(n: NotifySettings, events: NewMailEvent[]): NotifyRequest | null {
   const wanted = events.filter((e) => wantsAlert(n, e));
@@ -55,8 +55,8 @@ export function alertFor(n: NotifySettings, events: NewMailEvent[]): NotifyReque
   if (!last) return null;
   if (new Set(wanted.map((e) => e.threadId)).size === 1) return single(n, last);
   return {
-    title: `${wanted.length} new messages`,
-    body: n.preview === "none" ? "" : `From ${senderList(wanted)}`,
+    title: `${wanted.length} 封新邮件`,
+    body: n.preview === "none" ? "" : `来自 ${senderList(wanted)}`,
     group: SUMMARY_GROUP,
     sound: soundFor(n),
   };

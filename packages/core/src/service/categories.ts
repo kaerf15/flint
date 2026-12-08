@@ -81,7 +81,7 @@ export function categoriesApi(ctx: ServiceContext) {
         const senders = opts?.sender ? sendersOf(requested).slice(0, MAX_SENDERS) : [];
         const all = [...new Set([...requested, ...threadsFrom(senders)])];
         const out = await ctx.optimistic.run({
-          label: "change the category",
+          label: "修改分类",
           local: () => {
             const snapshot = store.snapshotThreads(all);
             store.pinCategory(all, target, "manual");

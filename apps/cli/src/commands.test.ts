@@ -557,5 +557,23 @@ describe("account management", () => {
     const synced = await exec(["account", "sync", "me@gmail.com"], f);
     expect(synced.code).toBe(0);
     expect(f.calls.find((c) => c.method === "syncNow")?.params).toEqual(["acc1"]);
+
+    const topSynced = await exec(["sync", "me@gmail.com"], f);
+    expect(topSynced.code).toBe(0);
+    expect(f.calls.filter((c) => c.method === "syncNow")).toHaveLength(2);
+  });
+
+  it("supports --account on search and --view blocked on list", async () => {
+    const f = fakeClient({
+      listAccounts: [sampleAccount()],
+      searchServer: { found: 1, added: 0 },
+      listThreads: { items: [], bundles: [], nextCursor: null },
+    });
+    expect((await exec(["search", "invoice", "--account", "me@gmail.com", "--server"], f)).code).toBe(0);
+    expect(f.calls.find((c) => c.method === "searchServer")?.params).toEqual(["invoice", "acc1"]);
+    expect(f.calls.find((c) => c.method === "listThreads")?.params[0]).toMatchObject({ view: "search", search: "invoice", accountId: "acc1" });
+
+    expect((await exec(["list", "--view", "blocked"], f)).code).toBe(0);
+    expect(f.calls.filter((c) => c.method === "listThreads").at(-1)?.params[0]).toMatchObject({ view: "blocked" });
   });
 });

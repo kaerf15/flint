@@ -65,7 +65,7 @@ describe.skipIf(!gm)("a send that asked for read receipts but went out without t
     const q = await rig.service.sendDraft(d.id);
     rig.clock.advance(Math.max(0, q.sendAt - rig.clock.now()) + 1000);
     await rig.nudge();
-    return waitFor(async () => (toasts(rig.events).find((m) => m.includes("without read receipts")) ?? null), "untracked toast", 30_000);
+    return waitFor(async () => (toasts(rig.events).find((m) => m.includes("未能启用已读回执")) ?? null), "untracked toast", 30_000);
   };
 
   it("when the receipts service is unreachable", async () => {

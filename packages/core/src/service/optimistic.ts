@@ -158,7 +158,7 @@ export function createOptimistic(d: OptimisticDeps): Optimistic {
     const restored = d.store.restoreSnapshot(failedPart(result.snapshot, failed));
     changed(accountsOf(restored));
     d.undo.discard(token);
-    fail(`Couldn't ${spec.label}. The change was undone.`);
+    fail(`无法完成「${spec.label}」，已撤回本地更改。`);
     return { undoToken: "" };
   }
 
@@ -170,7 +170,7 @@ export function createOptimistic(d: OptimisticDeps): Optimistic {
     const inverse = entry.inverse;
     const locs = d.store.getMessageLocations(entry.affected);
     const failed = await runOnServer(d, locs, (actions, group) => inverse(actions, group, entry.snapshot));
-    if (failed.size > 0) fail(`Couldn't undo ${entry.label} on the server. It will correct itself on the next sync.`);
+    if (failed.size > 0) fail(`无法在服务器上撤销「${entry.label}」，将在下次同步时自动校正。`);
   }
 
   return { run, undo, changed, accountsOf, replayPending };

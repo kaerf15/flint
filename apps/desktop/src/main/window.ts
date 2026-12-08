@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { BrowserWindow, Menu, clipboard, dialog, nativeTheme, screen, shell } from "electron";
 import { logger } from "@flint/core/log";
-import { findPerchApp, linkMenuTemplate, openInPerch } from "./perch";
+import { isSafeExternalUrl } from "./ipc-core";
 import { lockNavigation } from "./security";
 import { planeBackground } from "./theme";
 import { loadWindowState, MIN_HEIGHT, MIN_WIDTH, trackWindowState } from "./window-state";
@@ -45,16 +45,16 @@ export function createMainWindow(opts: WindowOptions): BrowserWindow {
   return win;
 }
 
-/** Right-clicking a link, in mail or in the app, offers Open Link, Open in Perch (when Perch is installed) and Copy Link. */
+/** Right-clicking a link, in mail or in the app, offers Open Link and Copy Link. */
 function addLinkMenu(win: BrowserWindow): void {
   win.webContents.on("context-menu", (_e, params) => {
-    const items = linkMenuTemplate(params.linkURL, {
-      perch: findPerchApp() !== null,
-      open: (url) => void shell.openExternal(url),
-      openInPerch: (url) => void openInPerch(url).catch((err: unknown) => log.warn("open in Perch failed", { error: String(err) })),
-      copy: (text) => clipboard.writeText(text),
-    });
-    if (items && !win.isDestroyed()) Menu.buildFromTemplate(items).popup({ window: win });
+    const link = params.linkURL;
+    if (!isSafeExternalUrl(link) || win.isDestroyed()) return;
+    Menu.buildFromTemplate([
+      { label: "打开链接", click: () => void shell.openExternal(link) },
+      { type: "separator" },
+      { label: "复制链接", click: () => clipboard.writeText(link) },
+    ]).popup({ window: win });
   });
 }
 

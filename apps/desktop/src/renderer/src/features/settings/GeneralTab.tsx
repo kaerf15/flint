@@ -1,6 +1,7 @@
 import { useState } from "react";
 import clsx from "clsx";
 import type { Settings } from "@flint/core";
+import { flint } from "../../lib/api";
 import { Button, Checkbox, useToast } from "../../ui";
 import { ShortcutsModal } from "./ShortcutsModal";
 import { useSettingsStore } from "./settingsStore";
@@ -53,6 +54,8 @@ export function GeneralTab() {
   const toast = useToast();
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [regrouping, setRegrouping] = useState(false);
+  const [receiptsEndpoint, setReceiptsEndpoint] = useState(settings.receipts.endpoint);
+  const [testingNotify, setTestingNotify] = useState(false);
 
   const showAvatars = settings.appearance.avatars !== "off";
   const showAlerts = settings.notifications.enabled;
@@ -62,6 +65,18 @@ export function GeneralTab() {
   const autoCopyCode = settings.codes.autoCopy;
   const pollMinutes = settings.sync.pollIntervalMinutes ?? 15;
   const initialDays = settings.sync.initialDays ?? 30;
+
+  const sendTestAlert = async () => {
+    setTestingNotify(true);
+    try {
+      await flint.sendTestNotification();
+      toast.show({ message: "已发送测试通知" });
+    } catch (error) {
+      toast.show({ message: `发送测试通知失败：${(error as Error).message}`, level: "error" });
+    } finally {
+      setTestingNotify(false);
+    }
+  };
 
   return (
     <div className={styles.prefForm}>
@@ -122,16 +137,31 @@ export function GeneralTab() {
             <span>显示新邮件提示</span>
           </label>
           {showAlerts ? (
-            <select
-              className={styles.select}
-              aria-label="提醒范围"
-              value={settings.notifications.scope === "people" ? "people" : "all"}
-              onChange={(e) => void save({ notifications: { scope: e.target.value as Settings["notifications"]["scope"] } })}
-            >
-              <option value="all">提醒所有新邮件</option>
-              <option value="people">仅提醒联系人邮件</option>
-            </select>
+            <>
+              <select
+                className={styles.select}
+                aria-label="提醒范围"
+                value={settings.notifications.scope === "people" ? "people" : "all"}
+                onChange={(e) => void save({ notifications: { scope: e.target.value as Settings["notifications"]["scope"] } })}
+              >
+                <option value="all">提醒所有新邮件</option>
+                <option value="people">仅提醒联系人邮件</option>
+              </select>
+              <label className={styles.checkRow}>
+                <Checkbox
+                  checked={settings.notifications.sound}
+                  onChange={(on) => void save({ notifications: { sound: on } })}
+                  ariaLabel="播放提示音"
+                />
+                <span>播放提示音</span>
+              </label>
+            </>
           ) : null}
+          <div className={styles.inlineRow}>
+            <Button variant="ghost" disabled={testingNotify} onClick={() => void sendTestAlert()}>
+              发送测试通知
+            </Button>
+          </div>
           <label className={styles.checkRow}>
             <Checkbox
               checked={showDockBadge}
@@ -183,14 +213,28 @@ export function GeneralTab() {
             <span>启用已读回执功能</span>
           </label>
           {settings.receipts.enabled ? (
-            <label className={styles.checkRow}>
-              <Checkbox
-                checked={settings.receipts.defaultOn}
-                onChange={(on) => void save({ receipts: { defaultOn: on } })}
-                ariaLabel="新邮件默认开启已读回执"
+            <>
+              <label className={styles.checkRow}>
+                <Checkbox
+                  checked={settings.receipts.defaultOn}
+                  onChange={(on) => void save({ receipts: { defaultOn: on } })}
+                  ariaLabel="新邮件默认开启已读回执"
+                />
+                <span>新邮件默认开启已读回执</span>
+              </label>
+              <input
+                type="url"
+                className={styles.select}
+                aria-label="已读回执服务地址"
+                placeholder="自建回执服务地址（如 https://receipts.example.com）"
+                value={receiptsEndpoint}
+                onChange={(e) => setReceiptsEndpoint(e.target.value)}
+                onBlur={() => {
+                  const trimmed = receiptsEndpoint.trim();
+                  if (trimmed !== settings.receipts.endpoint) void save({ receipts: { endpoint: trimmed } });
+                }}
               />
-              <span>新邮件默认开启已读回执</span>
-            </label>
+            </>
           ) : null}
         </div>
       </div>
@@ -238,7 +282,7 @@ export function GeneralTab() {
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
-          <span className={styles.mutedNote}>选择定时频率时收件箱实时推送（不支持推送的邮箱每分钟检查），完整文件夹按此频率同步；设为「仅手动刷新」将暂停所有后台收信。</span>
+          <span className={styles.mutedNote}>选择定时频率时收件箱实时推送（不支持推送的邮箱每 20 秒检查），完整文件夹按此频率同步；设为「仅手动刷新」将暂停所有后台收信。</span>
         </div>
       </div>
 

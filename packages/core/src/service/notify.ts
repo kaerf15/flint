@@ -15,8 +15,8 @@ export function notifyApi(ctx: ServiceContext): NotifyApi {
   return {
     async sendTestNotification() {
       ctx.platform.notify({
-        title: "Flint test notification",
-        body: "If you can read this, new mail alerts are working.",
+        title: "Flint 测试通知",
+        body: "如果您看到此消息，说明新邮件提醒工作正常。",
         sound: soundFor(ctx.getSettings().notifications),
       });
     },

@@ -68,7 +68,7 @@ function announce(ctx: ServiceContext, code: VerificationCode): void {
   if (settings.codes.notify && settings.notifications.preview !== "none" && alertsAllowed(settings, code.accountId)) {
     try {
       ctx.platform.notify({
-        title: `${code.service} code ${code.code}`,
+        title: `${code.service} 验证码 ${code.code}`,
         body: code.senderAddress,
         threadId: code.threadId,
         group: `code-${code.threadId}`,

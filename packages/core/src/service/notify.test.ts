@@ -53,15 +53,15 @@ describe("alertFor", () => {
   });
   it("adds the first line, or hides everything, by preview setting", () => {
     expect(alertFor(notif({ preview: "sender_subject_line" }), [mail()])!.body).toBe("Lunch?\nAre you free at noon?");
-    expect(alertFor(notif({ preview: "none" }), [mail()])).toMatchObject({ title: "New mail", body: "" });
+    expect(alertFor(notif({ preview: "none" }), [mail()])).toMatchObject({ title: "新邮件", body: "" });
   });
   it("falls back to the address and a placeholder subject", () => {
-    expect(alertFor(notif(), [mail({ from: { name: "", address: "x@y.co" }, subject: " " })])).toMatchObject({ title: "x@y.co", body: "(No subject)" });
+    expect(alertFor(notif(), [mail({ from: { name: "", address: "x@y.co" }, subject: " " })])).toMatchObject({ title: "x@y.co", body: "(无主题)" });
   });
   it("collapses several threads into one summary without actions", () => {
     const burst = [mail({ threadId: 1 }), mail({ threadId: 2, from: { name: "Bo", address: "bo@x.co" } }), mail({ threadId: 3, from: { name: "Cy", address: "cy@x.co" } }), mail({ threadId: 4, from: { name: "Di", address: "di@x.co" } })];
     const a = alertFor(notif(), burst)!;
-    expect(a).toMatchObject({ title: "4 new messages", body: "From Ann Lee, Bo and 2 others", group: "new-mail-summary" });
+    expect(a).toMatchObject({ title: "4 封新邮件", body: "来自 Ann Lee、Bo 等 4 人", group: "new-mail-summary" });
     expect(a.threadId).toBeUndefined();
     expect(a.actions).toBeUndefined();
     expect(alertFor(notif({ preview: "none" }), burst)!.body).toBe("");
@@ -95,7 +95,7 @@ describe("wireNotifications", () => {
     bus.emit(mail({ threadId: 3 }));
     vi.advanceTimersByTime(1000);
     expect(sent).toHaveLength(1);
-    expect(sent[0]).toMatchObject({ title: "3 new messages", group: "new-mail-summary" });
+    expect(sent[0]).toMatchObject({ title: "3 封新邮件", group: "new-mail-summary" });
   });
 
   it("does nothing for other events, when off, or after unsubscribe", () => {
@@ -117,7 +117,7 @@ describe("sendTestNotification", () => {
   it("notifies with the chosen sound even when new mail alerts are off", async () => {
     const { sent, ctx } = setup({ enabled: false, soundName: "Glass" });
     await notifyApi(ctx).sendTestNotification();
-    expect(sent).toEqual([expect.objectContaining({ title: "Flint test notification", sound: "Glass" })]);
+    expect(sent).toEqual([expect.objectContaining({ title: "Flint 测试通知", sound: "Glass" })]);
   });
   it("is silent when sound is off", async () => {
     const { sent, ctx } = setup({ sound: false });

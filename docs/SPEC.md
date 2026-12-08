@@ -80,7 +80,7 @@ Secret keys: `account:<id>` → JSON `{ password }` or `{ accessToken, refreshTo
   - **Gmail:** sync `[Gmail]/All Mail`, `[Gmail]/Spam`, `[Gmail]/Trash`. Use `X-GM-MSGID`, `X-GM-THRID`, `X-GM-LABELS`; map labels to folder rows (create folder rows for user labels) in `message_folders`. INBOX membership = `\Inbox` label. Do not also sync INBOX/Sent as separate folders (no duplicates).
   - **Generic IMAP:** sync INBOX, Sent, Drafts, Archive, Spam, Trash and user folders (user folders lazily, on first open, then kept in sync).
   - Initial sync: newest first, envelopes + flags + bodystructure + selected headers (`References`, `In-Reply-To`, `List-Unsubscribe`, `List-Unsubscribe-Post`, `List-Id`, `Precedence`, `Auto-Submitted`, `X-Flint-Ref`) for `settings.sync.initialDays` (default 30), in batches of 200, emitting progress and `mail_changed` per batch so the list fills while syncing. Bodies (text + html, not attachments) prefetched for the last `bodiesForRecentDays` (default 14) in inbox; others on demand in `getThread`.
-  - Incremental: UIDVALIDITY change → resync folder. New mail: `UID uid_next:*`. Flag changes: CONDSTORE `CHANGEDSINCE` when available, else re-fetch flags for the synced window in chunks. Expunges: QRESYNC vanished when available, else compare `UID SEARCH` against local UIDs in the window. Poll INBOX every 60s when IDLE isn't available, and full folders per `settings.sync.pollIntervalMinutes` (0 = manual refresh only, zero background polling).
+  - Incremental: UIDVALIDITY change → resync folder. New mail: `UID uid_next:*`. Flag changes: CONDSTORE `CHANGEDSINCE` when available, else re-fetch flags for the synced window in chunks. Expunges: QRESYNC vanished when available, else compare `UID SEARCH` against local UIDs in the window. Poll INBOX every 20s when IDLE isn't available, and full folders per `settings.sync.pollIntervalMinutes` (0 = manual refresh only, zero background polling).
   - Each new message: thread key (§4), category (§4), contacts update, blocked-sender and rule evaluation, FTS insert, `new_mail` event (only for inbox, people category or rule-notify, not muted, not from me).
 - **Actions** are optimistic: update the store, emit `mail_changed`, enqueue the IMAP operation; on failure revert and emit a toast. Gmail archive = remove `\Inbox` label; generic archive = MOVE to the archive folder (create "Archive" when missing). Trash = MOVE to trash. Spam = MOVE to spam. Pin = `\Flagged`. Read = `\Seen`. Undo tokens store the inverse operation for 30s.
 - **Send** (via scheduler): build MIME with nodemailer's MailComposer: multipart/alternative (text + html), inline images (cid) for signature images, attachments, `Message-ID: <random@sender-domain>`, `In-Reply-To`/`References` for replies, `X-Flint-Ref` with the tracked ref when tracked. Tracking details in §6. After send: APPEND the clean copy to Sent (Gmail and other servers that auto-save sent mail: first find copies by `HEADER Message-ID` and delete them, so Sent holds exactly one clean copy), mark the source message `\Answered`, delete the server draft copy.
@@ -143,10 +143,6 @@ Order of checks:
 - Cron: delete events and messages older than 180 days; delete sender fingerprints older than 24h.
 - The endpoint is configurable (`settings.receipts.endpoint`), so anyone can deploy their own Worker for free. README documents `wrangler d1 create`, migrations and deploy.
 
-## 6b. Spark signature import
-
-`findSparkSignatures` locates Spark's local settings file (or a path the user picks) and lists its signatures; `importSparkSignatures` creates a Flint signature for each chosen one and can set it as the default for chosen accounts. The file is only read, on this computer. The HTML is kept as Spark wrote it (links, embedded images and its own `--` divider), minus anything unsafe. Each imported signature is remembered by its Spark id (kv `spark-signature:<id>`), so importing again does not duplicate it. If macOS blocks the read, the error tells the user which Privacy & Security permission to allow. Signature HTML carries the class `flint_signature`.
-
 ## 7. Agent API and CLI
 
 - Server in main: HTTP over a Unix socket at `<dataDir>/agent.sock` (chmod 600) and a bearer token in `<dataDir>/agent-token` (chmod 600, 32 random bytes hex, created on first run). The CLI reads both (honours `FLINT_DATA_DIR`).
@@ -154,9 +150,9 @@ Order of checks:
 - `GET /v1/events` → server-sent events of `FlintEvent`.
 - When the app isn't running, the CLI prints "Flint isn't running. Open Flint, then try again." and exits 2.
 - CLI commands (all support `--json`; human output is compact tables; `--as <agent-name>` labels activity, default from `FLINT_AGENT` env or `cli`):
-  - `flint status` · `flint account list|show|autoconfig|test|add|update|sync|remove`
-  - `flint list [--view inbox|pinned|sent|drafts|archive|trash|spam|snoozed] [--account <email>] [--unread] [--focused] [--category people|notifications|newsletters] [--limit N]`
-  - `flint read <threadId> [--raw]` · `flint search "<query>" [--limit N] [--server]` · `flint attachment <attachmentId>` · `flint export <messageId> [--out <path>]`
+  - `flint status` · `flint sync [account]` · `flint account list|show|autoconfig|test|add|update|sync|remove`
+  - `flint list [--view inbox|pinned|sent|drafts|archive|trash|spam|snoozed|blocked] [--account <email>] [--unread] [--focused] [--category people|notifications|newsletters] [--limit N]`
+  - `flint read <threadId> [--raw]` · `flint search "<query>" [--account <email>] [--limit N] [--server]` · `flint attachment <attachmentId>` · `flint export <messageId> [--out <path>]`
   - `flint folders [--account <email>]` · `flint folder create <name> [--account <email>]`
   - `flint contacts [query] [--limit N]` · `flint contact list|save|delete`
   - `flint draft|reply|forward|send|drafts|draft-delete|queue|cancel`

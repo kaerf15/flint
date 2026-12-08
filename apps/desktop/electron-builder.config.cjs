@@ -14,7 +14,6 @@ const { execFileSync } = require("node:child_process");
 const fs = require("node:fs");
 const path = require("node:path");
 
-const DEFAULT_IDENTITY = "Ramakrishna Satyavolu (VTQW687WBQ)";
 const stripPrefix = (name) => (name || "").replace(/^(Developer ID Application|Developer ID Installer|Apple Development|Apple Distribution):\s*/i, "").trim();
 
 /**
@@ -54,7 +53,7 @@ const sign = process.env.FLINT_SIGN !== "0" && (process.env.FLINT_SIGN === "1" |
 const hasNotary = Boolean(process.env.APPLE_API_KEY && process.env.APPLE_API_KEY_ID && process.env.APPLE_API_ISSUER);
 const notarize = sign && hasNotary && process.env.FLINT_NOTARIZE !== "0";
 const macIdentity = sign
-  ? (hasReleaseIdentity || process.env.FLINT_SIGN === "1" ? stripPrefix(process.env.CSC_NAME || DEFAULT_IDENTITY) : localIdentity)
+  ? (hasReleaseIdentity ? stripPrefix(process.env.CSC_NAME) : localIdentity)
   : null;
 const isReleaseSign = sign && (hasReleaseIdentity || process.env.FLINT_SIGN === "1");
 const isDevCert = sign && typeof macIdentity === "string" && /^Apple Development:/i.test(macIdentity);
@@ -70,7 +69,7 @@ process.stderr.write(
 module.exports = {
   appId: "co.xanom.flint",
   productName: "Flint",
-  copyright: "Xanom",
+  copyright: "Flint",
   directories: { output: "release", buildResources: "build" },
   asar: true,
   // runAsNode stays on: the flint command wrapper runs the bundled CLI with ELECTRON_RUN_AS_NODE.

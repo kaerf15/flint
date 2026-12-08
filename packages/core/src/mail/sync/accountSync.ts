@@ -40,7 +40,7 @@ export type AccountSyncOptions = {
    * lightweight INBOX-only poll at `inboxPollMs`.
    */
   inboxOnlyIdle?: boolean;
-  /** Lightweight INBOX-only poll interval when `inboxOnlyIdle` is on and the server does not advertise IDLE. Defaults to 60s. */
+  /** Lightweight INBOX-only poll interval when `inboxOnlyIdle` is on and the server does not advertise IDLE. Defaults to 20s. */
   inboxPollMs?: number;
   /** Poll interval as a safety net while IDLE is active. */
   idlePollMs?: number;
@@ -351,8 +351,8 @@ export class AccountSync implements ImapRunner {
   // ---------- bodies and attachments ----------
 
   /**
-   * Downloads and stores the text and html of a message. No-op when the body is already stored. Callers asking for a
-   * body already on its way (the reader, the summary and quick replies all want the same thread) share one download.
+   * Downloads and stores the text and html of a message. No-op when the body is already stored. Concurrent callers
+   * requesting the same message share one download.
    */
   fetchBody(messageRowId: number): Promise<void> {
     const pending = this.#bodyFetches.get(messageRowId);
@@ -522,8 +522,10 @@ export class AccountSync implements ImapRunner {
           authDelay = Math.min(authDelay * 2, backoff.maxMs);
           continue;
         }
-        const offline = isNetworkError(error) || isConnectionDroppedError(error);
-        this.#setStatus({ state: offline ? "offline" : "error", error: (error as Error).message, progress: undefined });
+        const msg = (error as Error).message;
+        const serverRefusal = isConnectionLimitError(error) || /并发连接数已达上限|服务器繁忙|server is busy/i.test(msg);
+        const offline = !serverRefusal && (isNetworkError(error) || isConnectionDroppedError(error));
+        this.#setStatus({ state: offline ? "offline" : "error", error: msg, progress: undefined });
         log.warn("sync failed", { account: this.#o.accountId, reason: (error as Error).message });
         if (!useIdle) {
           const pollMs = this.#o.getPollMs ? this.#o.getPollMs() : (this.#o.pollMs ?? 15 * 60 * 1000);
@@ -652,8 +654,9 @@ export class AccountSync implements ImapRunner {
 
   #startInboxPoll(): void {
     if (this.#stopped || this.#inboxPollTimer) return;
-    const ms = this.#o.inboxPollMs ?? 20_000;
-    if (ms <= 0) return;
+    const base = this.#o.inboxPollMs ?? 20_000;
+    if (base <= 0) return;
+    const ms = base >= 10_000 ? Math.round(base * (0.9 + Math.random() * 0.2)) : base;
     log.info("server does not support IDLE, polling INBOX", { account: this.#o.accountId, intervalMs: ms });
     this.#inboxPollTimer = setInterval(() => {
       if (!this.#stopped) void this.#syncInboxFast(true);

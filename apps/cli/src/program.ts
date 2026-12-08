@@ -24,11 +24,12 @@ export type Deps = {
 
 const EXAMPLES: Record<string, string> = {
   status: "flint status\n  flint status --json",
+  sync: "flint sync\n  flint sync me@example.com",
   accounts: "flint accounts",
-  account: 'flint account list\n  flint account show me@gmail.com\n  flint account add --email me@gmail.com --name "Alex" --provider gmail --password-env GMAIL_APP_PASSWORD\n  flint account add --email me@corp.com --name "Alex" --provider ews --password-env CORP_PW\n  flint account update me@gmail.com --name "Alex Rivera" --color "#5f8fb5"\n  flint account remove me@gmail.com --yes',
+  account: 'flint account list\n  flint account show me@gmail.com\n  flint account sync me@gmail.com\n  flint account add --email me@gmail.com --name "Alex" --provider gmail --password-env GMAIL_APP_PASSWORD\n  flint account add --email me@corp.com --name "Alex" --provider ews --password-env CORP_PW\n  flint account update me@gmail.com --name "Alex Rivera" --color "#5f8fb5"\n  flint account remove me@gmail.com --yes',
   list: 'flint list --unread --limit 10\n  flint list --view pinned\n  flint list --category newsletters --account me@example.com',
   read: "flint read 1234\n  flint read 1234 --raw\n  flint read 1234 --json",
-  search: 'flint search "from:cindy has:attachment"\n  flint search "invoice" --limit 5',
+  search: 'flint search "from:cindy has:attachment"\n  flint search "invoice" --account me@example.com --limit 5',
   draft: 'flint draft --to cindy@example.com --subject "Lunch" --body "Are you free Friday?"\n  flint draft --to a@b.co --cc c@d.co --body-file note.txt',
   reply: 'flint reply 1234 --body "Thanks, on it."\n  flint reply 1234 --all --body "Works for me."',
   forward: 'flint forward 1234 --to cindy@example.com --body "FYI"',
@@ -108,6 +109,9 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     parent.command(name).description(description).option("--json", "print JSON instead of text").option("--as <agent>", "name shown in Agent Activity");
 
   command("status", "Show whether Flint is running, sync state and counts").action(async (_o, cmd: Command) => status(ctxFor(cmd)));
+  command("sync", "Trigger an immediate sync for one or all accounts")
+    .argument("[account]", "account id or email (omit for all accounts)")
+    .action(async (target: string | undefined, _o, cmd: Command) => accountSync(ctxFor(cmd), target));
   command("accounts", "List accounts").action(async (_o, cmd: Command) => accounts(ctxFor(cmd)));
 
   const account = command("account", "Inspect, add, test, update or remove mail accounts");
@@ -177,7 +181,7 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     .action(async (target: string | undefined, _o, cmd: Command) => accountSync(ctxFor(cmd), target));
 
   command("list", "List threads")
-    .option("--view <view>", "inbox, pinned, sent, drafts, archive, trash, spam or snoozed", "inbox")
+    .option("--view <view>", "inbox, pinned, sent, drafts, archive, trash, spam, snoozed or blocked", "inbox")
     .option("--account <email>", "only this account (without it, accounts hidden from the unified inbox are left out)")
     .option("--unread", "only unread threads")
     .option("--focused", "inbox only: people threads, others folded away")
@@ -192,6 +196,7 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
 
   command("search", "Search mail (supports from:, to:, cc:, subject:, has:attachment, is:unread, before:, after:)")
     .argument("<query>")
+    .option("--account <email>", "only this account")
     .option("--limit <n>", "how many threads (1 to 200)", "25")
     .option("--server", "also search the mail server and fetch older matches that are not on this computer yet")
     .action(async (q: string, o, cmd: Command) => search(ctxFor(cmd), q, o));

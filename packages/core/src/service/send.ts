@@ -217,11 +217,11 @@ async function afterSend(ctx: ServiceContext, account: Account, draft: Draft, de
       if (!report.ok) log.warn("could not mark the original as answered", { reason: report.errors[0]?.message });
     }
     if (outcome.failed.length > 0) {
-      const names = outcome.failed.map((f) => f.address).join(", ");
-      ctx.emit({ type: "toast", level: "error", message: `Couldn't deliver "${draft.subject || "(no subject)"}" to ${names}. The other recipients got it.` });
+      const names = outcome.failed.map((f) => f.address).join("、");
+      ctx.emit({ type: "toast", level: "error", message: `无法向 ${names} 投递「${draft.subject || "(无主题)"}」，其余收件人已正常发出。` });
     }
     if (delivery.untrackedReason) {
-      ctx.emit({ type: "toast", level: "error", message: `Sent "${draft.subject || "(no subject)"}" without read receipts: ${delivery.untrackedReason}.` });
+      ctx.emit({ type: "toast", level: "error", message: `已发送「${draft.subject || "(无主题)"}」，但未能启用已读回执：${delivery.untrackedReason}。` });
     }
     ctx.emit({ type: "mail_changed", accountId: account.id, threadIds: draft.threadId === null ? [] : [draft.threadId] });
     // Pull the Sent copy in so the thread, and the tracked row's thread link, show up now.

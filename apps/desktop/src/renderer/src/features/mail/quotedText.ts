@@ -30,12 +30,6 @@ export function splitQuoted(text: string): { body: string; quoted: string } {
   return { body, quoted: lines.slice(start).join("\n").trim() };
 }
 
-/** Rough word count of a message for the summary threshold. */
-export function wordCount(message: { text: string | null; html: string | null }): number {
-  const source = message.text ?? (message.html ?? "").replace(/<style[\s\S]*?<\/style>|<[^>]+>/g, " ");
-  return source.split(/\s+/).filter(Boolean).length;
-}
-
 /** True when the HTML references an https image, so the blocked-images notice is worth showing. */
 export function hasRemoteImages(html: string | null): boolean {
   return html !== null && /<img[^>]+src\s*=\s*["']?https?:\/\//i.test(html);
@@ -113,6 +107,29 @@ function partition(doc: Document, start: Element, keep: "before" | "after") {
   }
 }
 
+function elementPath(root: Element, target: Element): number[] {
+  const path: number[] = [];
+  let node: Element | null = target;
+  while (node && node !== root) {
+    const parent: Element | null = node.parentElement;
+    if (!parent) return [];
+    let idx = 0;
+    for (let s = node.previousElementSibling; s; s = s.previousElementSibling) idx += 1;
+    path.push(idx);
+    node = parent;
+  }
+  return path.reverse();
+}
+
+function followPath(root: Element, path: number[]): Element | null {
+  let node: Element | null = root;
+  for (const idx of path) {
+    node = node.children[idx] ?? null;
+    if (!node) return null;
+  }
+  return node;
+}
+
 /**
  * Splits mail HTML into what the sender wrote and the quoted history behind it. Returns `quoted: null` when no quote
  * marker is found or when nothing is left above it (a message that is only a quote stays whole). Both halves keep the
@@ -121,13 +138,12 @@ function partition(doc: Document, start: Element, keep: "before" | "after") {
 export function splitQuotedHtml(html: string, subject = ""): { body: string; quoted: string | null } {
   // A forward's content is the point of the message, so nothing in it is hidden.
   if (typeof DOMParser === "undefined" || FORWARD_SUBJECT.test(subject)) return { body: html, quoted: null };
-  const parse = () => new DOMParser().parseFromString(html, "text/html");
-  const doc = parse();
+  const doc = new DOMParser().parseFromString(html, "text/html");
   const start = findQuoteStart(doc);
   if (!start) return { body: html, quoted: null };
-  const index = Array.from(doc.querySelectorAll("*")).indexOf(start);
-  const rest = parse();
-  const restStart = rest.querySelectorAll("*")[index];
+  const path = elementPath(doc.body, start);
+  const rest = doc.cloneNode(true) as Document;
+  const restStart = followPath(rest.body, path);
   if (!restStart) return { body: html, quoted: null };
   partition(doc, start, "before");
   const hasContent = (doc.body.textContent ?? "").trim() !== "" || doc.body.querySelector("img, table, video") !== null;

@@ -10,7 +10,6 @@ import { safeFilename } from "../mail/sync/attachments";
 import { FlintError, type Account, type AutoconfigResult, type Provider, type ServerConfig } from "../types";
 import { checkConnection } from "./connectionCheck";
 import type { ServiceContext } from "./context";
-import { applyRememberedSparkDefaults } from "./importSpark";
 import { avatarStoreFor } from "./avatars";
 
 const log = logger("service.accounts");
@@ -137,7 +136,6 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
         await saveCredentials(account.id, { password });
       } else {
         account = store.createAccount({ email: input.email, name: input.name, provider, authKind: "password", ...working });
-        applyRememberedSparkDefaults(ctx, account);
         await saveCredentials(account.id, { password });
       }
       await ctx.syncs.restart(account.id);

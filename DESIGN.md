@@ -54,7 +54,7 @@ macOS window with `titleBarStyle: hiddenInset`. Traffic lights sit over the top-
 - **Mail view:** Left sidebar (search, `写邮件`, unified & per-account folders, footer switcher `邮件 / 联系人 / 设置`), middle virtualized thread list (date groups, unread dot, hover Star + Delete), right reading pane (toolbar, newest message expanded on top, older messages collapsed below, sandboxed HTML mail iframes, inline reply dock).
 - **Contacts view:** Left sidebar (search, `新建联系人`, flat `全部联系人` / `常用联系人` filter rows with live counts, footer switcher), middle contacts list, right contact detail card + received/sent/attachment correspondence history + on-demand server history search.
 - **Composer & Inline Reply:** Recipient chips (`To` / `Cc` / `Bcc`) with empty-focus frequent contacts, arbitrary substring autocomplete, and Foxmail-style `+` multi-select contact directory popover; formatting bar, attachments, signatures, templates, read-receipt toggle, and send-later picker.
-- **Settings:** 5-tab top bar (`通用` / `账户` / `签名` / `规则` / `智能体`), covering appearance, sync cadence, account management, signatures, mail rules + blocked senders, and local CLI / Agent Skill & per-capability agent permissions.
+- **Settings:** 6-tab top bar (`通用` / `账户` / `签名` / `模板` / `规则` / `智能体`), covering appearance, notifications, sync cadence, account management, signatures, templates, mail rules + blocked senders, and local CLI / Agent Skill & per-capability agent permissions.
 - **Command Palette (`⌘K`):** Fast unified search across commands, mail, contacts, folders, and settings.
 
 ## 5. Icons & Motion

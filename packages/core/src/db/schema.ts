@@ -258,7 +258,7 @@ export const MIGRATIONS: readonly string[] = [
   );
 
   CREATE TABLE kv_cache (
-    key TEXT PRIMARY KEY,                -- e.g. 'ai:summary:<threadId>:<lastMessageId>'
+    key TEXT PRIMARY KEY,
     value TEXT NOT NULL,
     created_at INTEGER NOT NULL
   );

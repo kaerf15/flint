@@ -12,7 +12,6 @@ import { avatarsApi } from "./avatars";
 import { notifyApi, wireNotifications } from "./notify";
 import { recategorizeIfStale, refreshHeadersIfStale } from "./recategorize";
 import { historyApi } from "./history";
-import { importSparkApi } from "./importSpark";
 import { invitesApi } from "./invites";
 import { backfillInvites } from "./invites-read";
 import { readingApi } from "./reading";
@@ -46,8 +45,6 @@ export type ServiceOptions = {
   googleAuth?: typeof import("../mail/google-oauth").startGoogleAuth;
   /** MX lookup used to name the provider that hosts an address (tests). */
   resolveMx?: (domain: string) => Promise<{ exchange: string; priority: number }[]>;
-  /** Home directory searched for Spark Desktop's settings (tests; default is the real home). */
-  sparkHome?: string;
   /** Sync loop timing (tests shorten the poll interval). */
   sync?: SyncTuning;
   /** Google OAuth client this build ships with, used when the user hasn't set their own in settings.google. */
@@ -79,7 +76,6 @@ export async function createFlintService(platform: Platform, opts: ServiceOption
     ...historyApi(ctx),
     ...actionsApi(ctx),
     ...composeApi(ctx),
-    ...importSparkApi(ctx),
     ...receiptsApi(ctx),
     ...invitesApi(ctx),
     ...agentsApi(ctx),

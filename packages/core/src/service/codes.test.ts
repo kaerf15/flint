@@ -43,7 +43,7 @@ describe("wireCodes", () => {
     const [c] = t.ctx.codes.list();
     expect(c).toMatchObject({ code: "530331", service: "KAYAK", senderDomain: "kayak.com", threadId: o.threadId, messageId: o.messageRowId, used: false, receivedAt: NOW - MIN });
     expect(t.events.find((e) => e.type === "code")).toMatchObject({ code: { code: "530331" } });
-    expect(t.notified).toEqual([expect.objectContaining({ title: "KAYAK code 530331", copyText: "530331", threadId: o.threadId })]);
+    expect(t.notified).toEqual([expect.objectContaining({ title: "KAYAK 验证码 530331", copyText: "530331", threadId: o.threadId })]);
     expect(t.copied).toEqual([]);
   });
 
@@ -137,7 +137,7 @@ describe("wireCodes", () => {
       const unwireNotify = wireNotifications({ ...t.ctx, bus: t.bus } as ServiceContext);
       t.arrive(kayak);
       vi.advanceTimersByTime(3000);
-      expect(t.notified.map((n) => n.title)).toEqual(["KAYAK code 530331"]);
+      expect(t.notified.map((n) => n.title)).toEqual(["KAYAK 验证码 530331"]);
       unwireNotify();
     } finally {
       vi.useRealTimers();

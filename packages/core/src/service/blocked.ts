@@ -26,7 +26,7 @@ export function blockedApi(ctx: ServiceContext) {
     try {
       ensureRoleFolders(ctx, ids, "trash");
       await ctx.optimistic.run({
-        label: "move blocked mail to Trash",
+        label: "将屏蔽发件人邮件移至已删除",
         local: () => store.moveThreads(ids, { kind: "trash" }),
         server: (actions, locs) => actions.trash(locs),
         inverse: inverseMove(store),
@@ -67,7 +67,7 @@ export function blockedApi(ctx: ServiceContext) {
       store.unblockSender(pattern);
       if (restore.length > 0) {
         await ctx.optimistic.run({
-          label: "move mail back to the inbox",
+          label: "将邮件移回收件箱",
           local: () => store.moveThreads(restore, { kind: "inbox" }),
           server: (actions, locs) => actions.moveToInbox(locs),
           inverse: inverseMove(store),
