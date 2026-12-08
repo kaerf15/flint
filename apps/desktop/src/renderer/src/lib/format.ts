@@ -63,6 +63,7 @@ export function formatFileSize(bytes: number): string {
 /** Name to show for one address: the display name, else the local part. */
 export function displayName(addr: Address): string {
   const name = addr.name.trim();
+  if (name.toLowerCase() === "me") return "我";
   if (name) return name;
   return addr.address.split("@")[0] ?? addr.address;
 }

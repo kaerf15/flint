@@ -54,10 +54,10 @@ describe("row text", () => {
   const me = { name: "me", address: "a@x.test" };
   const carla = { name: "Carla Mendes", address: "carla@x.test" };
   it("sender line and avatar", () => {
-    expect(rowSender(item(1, { participants: [carla, { name: "Rodney Okafor", address: "r@x.test" }, me] })).text).toBe("Carla, Rodney, me");
+    expect(rowSender(item(1, { participants: [carla, { name: "Rodney Okafor", address: "r@x.test" }, me] })).text).toBe("Carla, Rodney, 我");
     expect(rowSender(item(1, { hasDraft: true, participants: [me, carla] }))).toEqual({ draft: true, text: "Carla Mendes" });
     expect(rowAvatar(item(1, { participants: [me, carla] })).address).toBe("carla@x.test");
-    expect(rowAvatar(item(1, { participants: [] })).name).toBe("me");
+    expect(rowAvatar(item(1, { participants: [] })).name).toBe("我");
   });
   it("shows the wake time for snoozed mail", () => {
     const now = new Date(2026, 9, 25, 9).getTime();

@@ -93,7 +93,7 @@ export function buildSrcdoc(opts: SrcdocOptions): string {
 <style>
 html,body{box-sizing:border-box}
 html{background:${c.bg};color-scheme:${opts.scheme ?? "light"}}
-body{margin:0;padding:${pad}px;background:${c.bg};color:${c.fg};font:14.5px/1.5 "Geist Variable",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere;word-break:normal;-webkit-font-smoothing:antialiased}
+body{display:flow-root;margin:0;padding:${pad}px;background:${c.bg};color:${c.fg};font:14.5px/1.5 "Geist Variable",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;overflow-wrap:anywhere;word-break:normal;-webkit-font-smoothing:antialiased}
 a{color:${c.link}}
 img{max-width:100%}
 img[width],img:not([height]){height:auto}
@@ -101,7 +101,8 @@ img[width],img:not([height]){height:auto}
 table{max-width:100%}
 blockquote{margin:0 0 0 4px;padding-left:12px;border-left:2px solid ${c.line ?? "rgba(128,128,128,.35)"};color:inherit;opacity:.85}
 pre{white-space:pre-wrap}
-body>:last-child{margin-bottom:0}
+body>:first-child,body>div:first-child>p:first-child{margin-top:0}
+body>:last-child,body>div:last-child>p:last-child{margin-bottom:0}
 </style></head><body>${html}</body></html>`;
 }
 
@@ -122,14 +123,17 @@ export function textToHtml(text: string): string {
 
 /**
  * The height of the mail's own content. documentElement.scrollHeight is never smaller than the iframe's current
- * height, so a short message in a tall frame would never shrink. The body's content height can.
+ * height, so a short message in a tall frame would never shrink. The body's content height can; include any positive
+ * top offset so a child's collapsed margin (when an email overrides body display) never clips the last line.
  */
 export function contentHeight(doc: Document): number {
   const body = doc.body;
   if (body && body.scrollHeight > 0) {
     const cs = doc.defaultView?.getComputedStyle(body);
-    const margins = (Number.parseFloat(cs?.marginTop ?? "0") || 0) + (Number.parseFloat(cs?.marginBottom ?? "0") || 0);
-    return Math.ceil(body.scrollHeight + margins);
+    const marginTop = Number.parseFloat(cs?.marginTop ?? "0") || 0;
+    const marginBottom = Number.parseFloat(cs?.marginBottom ?? "0") || 0;
+    const topOffset = Math.max(0, body.getBoundingClientRect().top);
+    return Math.ceil(body.scrollHeight + Math.max(marginTop, topOffset) + marginBottom);
   }
   return Math.ceil(doc.documentElement.scrollHeight);
 }

@@ -13,7 +13,8 @@ export function rowSender(item: ThreadListItem): { draft: boolean; text: string 
 
 /** Person whose avatar leads the row: the first participant who isn't the user. */
 export function rowAvatar(item: ThreadListItem): Address {
-  return item.participants.find((p) => !isMe(p)) ?? item.participants[0] ?? { name: "me", address: "" };
+  const person = item.participants.find((p) => !isMe(p)) ?? item.participants[0] ?? { name: "我", address: "" };
+  return isMe(person) ? { name: "我", address: person.address } : person;
 }
 
 /** Right-hand time: the wake time for snoozed mail, else the usual list time. */

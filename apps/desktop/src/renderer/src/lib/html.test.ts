@@ -154,6 +154,22 @@ describe("observeFrameHeight", () => {
     stop();
     frame.remove();
   });
+  it("isolates body as a flow-root so child margins cannot escape and clip short mail", () => {
+    const doc = buildSrcdoc({ html: "<div><p>hi</p></div>", allowRemoteImages: false, padding: 0 });
+    expect(doc).toContain("body{display:flow-root;margin:0;padding:0px;");
+    expect(doc).toContain("body>:first-child,body>div:first-child>p:first-child{margin-top:0}");
+  });
+  it("includes positive body top offset so collapsed child margins never clip short mail", () => {
+    const frame = frameWith("<div><p>short</p></div>");
+    const doc = frame.contentDocument!;
+    Object.defineProperty(doc.body, "scrollHeight", { configurable: true, value: 22 });
+    doc.body.getBoundingClientRect = () => ({ top: 14.5 }) as DOMRect;
+    const heights: number[] = [];
+    const stop = observeFrameHeight(frame, (h) => heights.push(h));
+    expect(heights).toEqual([37]);
+    stop();
+    frame.remove();
+  });
   it("reports the document height once ready and on load", () => {
     const frame = frameWith("<p>hi</p>");
     const doc = frame.contentDocument!;
