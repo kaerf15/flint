@@ -773,32 +773,68 @@ export class EwsClient {
     return { id, name, role: null, folderClass: "IPF.Note", totalCount: 0, unreadCount: 0 };
   }
 
-  /** Sends a finished RFC822 MIME message through EWS CreateItem. */
+  /**
+   * Sends a finished RFC822 MIME message through Exchange EWS.
+   * Uses the two-step CreateItem(SaveOnly → drafts) + SendItem pattern because on-premises Exchange Server
+   * reliably parses MimeContent recipients/headers into MAPI properties on SaveOnly, whereas direct
+   * CreateItem(SendOnly/SendAndSaveCopy) with MimeContent alone can silently drop recipients on some servers.
+   */
   async sendMime(mime: Buffer, saveToSent = true): Promise<void> {
-    const disposition = saveToSent ? "SendAndSaveCopy" : "SendOnly";
-    const savedFolder = saveToSent
-      ? `<m:SavedItemFolderId><t:DistinguishedFolderId Id="sentitems"/></m:SavedItemFolderId>`
-      : "";
-    const xml = await this.soap(
-      `<m:CreateItem MessageDisposition="${disposition}">`
-      + savedFolder
+    const createXml = await this.soap(
+      `<m:CreateItem MessageDisposition="SaveOnly">`
+      + `<m:SavedItemFolderId><t:DistinguishedFolderId Id="drafts"/></m:SavedItemFolderId>`
       + `<m:Items><t:Message><t:MimeContent CharacterSet="UTF-8">${mime.toString("base64")}</t:MimeContent></t:Message></m:Items>`
       + `</m:CreateItem>`,
     );
-    const msg = findElement(xml, "CreateItemResponseMessage");
-    if (!msg || msg.attrs["ResponseClass"] !== "Success") {
-      const code = msg ? elementText(msg.inner, "ResponseCode") ?? undefined : undefined;
-      const text = (msg && elementText(msg.inner, "MessageText")) || "Exchange refused to send the message.";
+    const created = findElement(createXml, "CreateItemResponseMessage");
+    if (!created || created.attrs["ResponseClass"] !== "Success") {
+      const code = created ? elementText(created.inner, "ResponseCode") ?? undefined : undefined;
+      const text = (created && elementText(created.inner, "MessageText")) || "Exchange refused to prepare the message.";
       throw new EwsError("network", text, code);
+    }
+    const itemEl = findElement(created.inner, "ItemId");
+    const itemId = itemEl?.attrs["Id"];
+    const changeKey = itemEl?.attrs["ChangeKey"];
+    if (!itemId) throw new EwsError("network", "Exchange did not return an item id for the prepared message.");
+
+    const itemIdXml = changeKey
+      ? `<t:ItemId Id="${escapeXml(itemId)}" ChangeKey="${escapeXml(changeKey)}"/>`
+      : `<t:ItemId Id="${escapeXml(itemId)}"/>`;
+    const savedFolder = saveToSent
+      ? `<m:SavedItemFolderId><t:DistinguishedFolderId Id="sentitems"/></m:SavedItemFolderId>`
+      : "";
+    try {
+      const sendXml = await this.soap(
+        `<m:SendItem SaveItemToFolder="${saveToSent ? "true" : "false"}">`
+        + `<m:ItemIds>${itemIdXml}</m:ItemIds>`
+        + savedFolder
+        + `</m:SendItem>`,
+      );
+      const sent = findElement(sendXml, "SendItemResponseMessage");
+      if (!sent || sent.attrs["ResponseClass"] !== "Success") {
+        const code = sent ? elementText(sent.inner, "ResponseCode") ?? undefined : undefined;
+        const text = (sent && elementText(sent.inner, "MessageText")) || "Exchange refused to send the message.";
+        throw new EwsError("network", text, code);
+      }
+    } catch (error) {
+      await this.deleteItems([itemId], true).catch(() => undefined);
+      throw error;
     }
   }
 
-  /** Saves a finished RFC822 MIME message into Sent Items or Drafts (SaveOnly). Returns the created ItemId. */
+  /**
+   * Saves a finished RFC822 MIME message into Sent Items or Drafts (SaveOnly). Returns the created ItemId.
+   * For Sent Items, clears MSGFLAG_UNSENT via PR_MESSAGE_FLAGS (0x0E07 = 1, MSGFLAG_READ) so Exchange does not
+   * mark the saved copy as a draft.
+   */
   async saveMimeToFolder(mime: Buffer, distinguishedFolder: "sentitems" | "drafts"): Promise<string | null> {
+    const sentFlags = distinguishedFolder === "sentitems"
+      ? `<t:ExtendedProperty><t:ExtendedFieldURI PropertyTag="0x0E07" PropertyType="Integer"/><t:Value>1</t:Value></t:ExtendedProperty>`
+      : "";
     const xml = await this.soap(
       `<m:CreateItem MessageDisposition="SaveOnly">`
       + `<m:SavedItemFolderId><t:DistinguishedFolderId Id="${distinguishedFolder}"/></m:SavedItemFolderId>`
-      + `<m:Items><t:Message><t:MimeContent CharacterSet="UTF-8">${mime.toString("base64")}</t:MimeContent></t:Message></m:Items>`
+      + `<m:Items><t:Message><t:MimeContent CharacterSet="UTF-8">${mime.toString("base64")}</t:MimeContent>${sentFlags}</t:Message></m:Items>`
       + `</m:CreateItem>`,
     );
     const msg = findElement(xml, "CreateItemResponseMessage");

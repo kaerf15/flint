@@ -166,6 +166,11 @@ export class AccountSync implements ImapRunner {
     }
   }
 
+  /** Triggers a lightweight INBOX-only incremental pull if this account is running. */
+  pokeInbox(): void {
+    if (!this.#stopped) void this.#syncInboxFast(true);
+  }
+
   /** Applies an updated poll interval without tearing down healthy sockets or forcing a sync when switching to manual-only mode. */
   refreshSchedule(): void {
     if (this.#stopped || this.#o.useIdle !== false) return;
@@ -647,7 +652,7 @@ export class AccountSync implements ImapRunner {
 
   #startInboxPoll(): void {
     if (this.#stopped || this.#inboxPollTimer) return;
-    const ms = this.#o.inboxPollMs ?? 60_000;
+    const ms = this.#o.inboxPollMs ?? 20_000;
     if (ms <= 0) return;
     log.info("server does not support IDLE, polling INBOX", { account: this.#o.accountId, intervalMs: ms });
     this.#inboxPollTimer = setInterval(() => {
@@ -782,7 +787,7 @@ export class AccountSync implements ImapRunner {
           const gmail = this.#isGmail(client) && Boolean(allFolder);
           const target = gmail ? allFolder : store.getFolderByRole(accountId, "inbox");
           if (!target) return;
-          await this.#syncOneFolder(client, target, gmail);
+          await this.#syncOneFolder(client, target, gmail, undefined, true);
         };
         try {
           await pullOnce();
@@ -856,7 +861,15 @@ export class AccountSync implements ImapRunner {
     const targets = this.#targets(folders, gmail);
     const pending: Batch[] = [];
     try {
-      for (const folder of targets) await this.#syncOneFolder(client, folder, gmail, pending);
+      for (const folder of targets) {
+        const isPriority = folder.role === "inbox" || (gmail && folder.role === "all");
+        if (isPriority) {
+          // Flush INBOX / All Mail notifications & body prefetch immediately instead of waiting for every other folder and reconcile.
+          await this.#syncOneFolder(client, folder, gmail);
+        } else {
+          await this.#syncOneFolder(client, folder, gmail, pending);
+        }
+      }
       this.#cycles += 1;
       for (const folder of targets) await this.#reconcile(client, folder);
     } catch (error) {
@@ -870,7 +883,7 @@ export class AccountSync implements ImapRunner {
     this.#setStatus({ state: "idle", error: undefined, progress: undefined, lastSyncAt: this.#now() });
   }
 
-  async #syncOneFolder(client: ImapFlow, folder: Folder, gmail: boolean, sink?: Batch[]): Promise<void> {
+  async #syncOneFolder(client: ImapFlow, folder: Folder, gmail: boolean, sink?: Batch[], newOnly = false): Promise<void> {
     const { store, accountId } = this.#o;
     const pending: Batch[] = sink ?? [];
     const deps: FolderSyncDeps = {
@@ -881,9 +894,15 @@ export class AccountSync implements ImapRunner {
       changed: (ids) => this.#emitChanged(ids),
       progress: (progress) => this.#setStatus({ state: "syncing", progress }),
     };
+    const prevMailbox = client.mailbox;
     const lock = await client.getMailboxLock(folder.path);
     try {
-      await syncFolder(deps, store.requireFolder(folder.id));
+      // ImapFlow skips SELECT when the same mailbox is already selected on this socket, leaving
+      // client.mailbox.uidNext / highestModseq stale across fast INBOX polls and IDLE wakes.
+      if (prevMailbox && client.mailbox === prevMailbox && typeof client.mailboxOpen === "function") {
+        await client.mailboxOpen(folder.path);
+      }
+      await syncFolder(deps, store.requireFolder(folder.id), { newOnly });
     } finally {
       lock.release();
     }

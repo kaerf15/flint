@@ -23,7 +23,7 @@ type Existing = {
 const EXISTING_COLS = "id, thread_id, folder_id, uid, category, subject, from_json, to_json, cc_json, snippet";
 
 type Run = {
-  account: Account; folder: Folder; own: Set<string>; evaluate: boolean; groupBySubject: boolean; subjectIndex?: SenderSubjectIndex; rules: Rule[]; blocked: Set<string>;
+  account: Account; folder: Folder; own: Set<string>; accountOwn: Set<string>; evaluate: boolean; groupBySubject: boolean; subjectIndex?: SenderSubjectIndex; rules: Rule[]; blocked: Set<string>;
   folders: Map<string, { id: number; role: string | null }>; touched: Set<ThreadId>; now: number;
 };
 
@@ -66,8 +66,9 @@ export class IngestRepo {
       const subjectIndex = groupBySubject && items.length > 1 && folder.role !== "spam" && folder.role !== "trash"
         ? createSenderSubjectIndex(this.q, accountId)
         : undefined;
+      const accountOwn = new Set<string>([account.email.toLowerCase(), ...account.aliases.map((a) => a.toLowerCase())]);
       const run: Run = {
-        account, folder, own: this.accounts.ownAddresses(), evaluate,
+        account, folder, own: this.accounts.ownAddresses(), accountOwn, evaluate,
         groupBySubject,
         ...(subjectIndex ? { subjectIndex } : {}),
         now: ctx.now ?? Date.now(),
@@ -199,7 +200,7 @@ export class IngestRepo {
       references: item.references.map(cleanMessageId).filter((v): v is string => v !== null),
     };
     const sender = msg.from[0];
-    const fromMe = msg.from.some((a) => run.own.has(lowerAddr(a)));
+    const fromMe = msg.from.some((a) => run.accountOwn.has(lowerAddr(a)));
     const existing = this.#findExisting(run, run.folder.id, msg, messageId);
     return existing ? this.#updateExisting(run, existing, msg, fromMe) : this.#insertNew(run, msg, fromMe, sender);
   }
@@ -237,7 +238,7 @@ export class IngestRepo {
 
   #insertNew(run: Run, msg: IngestMessage, fromMe: boolean, sender: Address | undefined): IngestOutcome {
     const { threadId, mergedThreadIds } = resolveThread(this.q, run.account.id, run.folder.id, msg, run.own, run.groupBySubject, run.subjectIndex);
-    const isKnown = fromMe || (sender ? this.contacts.hasSentTo(sender.address) : false);
+    const isKnown = fromMe || (sender ? (run.own.has(lowerAddr(sender)) || this.contacts.hasSentTo(sender.address)) : false);
     let category = categorize({ from: sender ?? null, headers: msg.headers, isKnownContact: isKnown, subject: msg.subject });
     const hasBody = msg.textBody != null || msg.htmlBody != null;
     const bodyText = hasBody ? bodyTextFor(msg.textBody, msg.htmlBody) : "";
@@ -291,7 +292,7 @@ export class IngestRepo {
     if (fromMe) {
       for (const a of [...msg.to, ...msg.cc, ...msg.bcc]) if (!run.own.has(lowerAddr(a))) this.contacts.touchSent(a, msg.date);
     } else {
-      for (const a of msg.from) this.contacts.touchReceived(a, msg.date);
+      for (const a of msg.from) if (!run.own.has(lowerAddr(a))) this.contacts.touchReceived(a, msg.date);
     }
   }
 

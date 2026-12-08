@@ -423,4 +423,41 @@ describe("EwsClient & EwsAccountSync", () => {
     expect(invite!.invite.title).toBe("Design Review");
     expect(invite!.invite.uid).toBe("ews-mtg-1@corp.com");
   });
+
+  it("sends MIME via two-step SaveOnly + SendItem and marks saved Sent copies non-draft", async () => {
+    const calls: string[] = [];
+    const post: EwsPost = async ({ body }) => {
+      calls.push(body);
+      if (body.includes("<m:CreateItem")) {
+        return {
+          status: 200, headers: {},
+          body: `<s:Envelope><s:Body><m:CreateItemResponse><m:ResponseMessages><m:CreateItemResponseMessage ResponseClass="Success"><m:Items><t:Message><t:ItemId Id="TMP_1" ChangeKey="CK_1"/></t:Message></m:Items></m:CreateItemResponseMessage></m:ResponseMessages></m:CreateItemResponse></s:Body></s:Envelope>`,
+        };
+      }
+      if (body.includes("<m:SendItem")) {
+        return {
+          status: 200, headers: {},
+          body: `<s:Envelope><s:Body><m:SendItemResponse><m:ResponseMessages><m:SendItemResponseMessage ResponseClass="Success"/></m:ResponseMessages></m:SendItemResponse></s:Body></s:Envelope>`,
+        };
+      }
+      return { status: 200, headers: {}, body: `<s:Envelope><s:Body/></s:Envelope>` };
+    };
+    const client = new EwsClient("https://webmail.corp.example/ews/exchange.asmx", { username: "u", password: "p" }, { post });
+    await client.sendMime(Buffer.from("From: a@corp.example\r\nTo: b@corp.example\r\nSubject: Hi\r\n\r\nBody", "utf8"), true);
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain('MessageDisposition="SaveOnly"');
+    expect(calls[0]).toContain('Id="drafts"');
+    expect(calls[1]).toContain('<m:SendItem SaveItemToFolder="true">');
+    expect(calls[1]).toContain('Id="TMP_1" ChangeKey="CK_1"');
+    expect(calls[1]).toContain('Id="sentitems"');
+
+    calls.length = 0;
+    await client.saveMimeToFolder(Buffer.from("From: a@corp.example\r\n\r\nClean", "utf8"), "sentitems");
+    expect(calls[0]).toContain('PropertyTag="0x0E07"');
+    expect(calls[0]).toContain("<t:Value>1</t:Value>");
+
+    calls.length = 0;
+    await client.saveMimeToFolder(Buffer.from("From: a@corp.example\r\n\r\nDraft", "utf8"), "drafts");
+    expect(calls[0]).not.toContain('PropertyTag="0x0E07"');
+  });
 });

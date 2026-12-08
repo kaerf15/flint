@@ -104,20 +104,24 @@ async function syncFlags(d: FolderSyncDeps, folder: Folder, mb: MailboxObject, h
   d.changed([...changed]);
 }
 
-async function incrementalSync(d: FolderSyncDeps, folder: Folder, mb: MailboxObject, uidNext: number, highestModseq: string | null, syncedMinUid: number | null): Promise<void> {
+async function incrementalSync(
+  d: FolderSyncDeps, folder: Folder, mb: MailboxObject, uidNext: number, highestModseq: string | null, syncedMinUid: number | null, newOnly = false,
+): Promise<void> {
   if (mb.uidNext > uidNext) {
     const fresh = (await search(d.client, { uid: `${uidNext}:*` })).filter((u) => u >= uidNext).sort((a, b) => a - b);
     for (const batch of chunks(fresh, BATCH_SIZE)) await ingestUids(d, folder, batch, true);
   }
-  await syncFlags(d, folder, mb, highestModseq, syncedMinUid);
+  if (!newOnly || d.gmail) await syncFlags(d, folder, mb, highestModseq, syncedMinUid);
   d.store.setFolderSyncState(folder.id, { uidNext: mb.uidNext, highestModseq: mb.highestModseq?.toString() ?? null, lastSyncAt: d.now() });
 }
 
 /**
  * Brings one folder up to date: initial window, new mail, flag changes. The caller holds the mailbox lock.
  * A changed UIDVALIDITY drops the folder's messages and starts over.
+ * When `opts.newOnly` is true (fast INBOX poll / IDLE wake), non-Gmail folders skip the full UID flag rescan
+ * so frequent polls stay lightweight while periodic full syncs still reconcile remote flag changes.
  */
-export async function syncFolder(d: FolderSyncDeps, folder: Folder): Promise<void> {
+export async function syncFolder(d: FolderSyncDeps, folder: Folder, opts: { newOnly?: boolean } = {}): Promise<void> {
   const mb = d.client.mailbox;
   if (!mb) throw new Error("No mailbox is selected.");
   let state = d.store.getFolderSyncState(folder.id);
@@ -127,7 +131,7 @@ export async function syncFolder(d: FolderSyncDeps, folder: Folder): Promise<voi
     state = d.store.getFolderSyncState(folder.id);
   }
   if (state.uidNext === null) await initialSync(d, folder, mb);
-  else await incrementalSync(d, folder, mb, state.uidNext, state.highestModseq, state.syncedMinUid);
+  else await incrementalSync(d, folder, mb, state.uidNext, state.highestModseq, state.syncedMinUid, opts.newOnly === true);
 }
 
 /** Removes local messages whose UID no longer exists on the server (within the synced window). Lock held by the caller. */

@@ -140,10 +140,11 @@ async function deliver(ctx: ServiceContext, account: Account, draft: Draft, mess
       : null;
   const trackedFlow = Boolean(draft.track && !plain && ctx.receipts.isConfigured() && !ewsMultiRecipientBlock);
   const ewsHandle = account.provider === "ews" ? await getEwsClient(ctx, account) : null;
-  const transport = await openTransport(ctx, account, { ewsSaveToSent: !trackedFlow, ...(ewsHandle ? { ewsClient: ewsHandle.client } : {}) });
+  let transport: Smtp | null = null;
   let ref: string | null = null;
   try {
     if (!trackedFlow) {
+      transport = await openTransport(ctx, account, { ewsSaveToSent: true, ...(ewsHandle ? { ewsClient: ewsHandle.client } : {}) });
       const block = draft.track ? (ewsMultiRecipientBlock ?? trackingBlock(ctx, plain) ?? { note: "Receipts unavailable for this message", toast: "read receipts aren't available right now" }) : null;
       const outcome = await sendUntracked(transport, { message: base, folders, runner });
       // Only after the mail left, so a failed send leaves no phantom row.
@@ -161,15 +162,17 @@ async function deliver(ctx: ServiceContext, account: Account, draft: Draft, mess
     ref = prepared.ref;
     const message = { ...base, headers: { "X-Flint-Ref": prepared.ref } };
     if (prepared.perRecipient.length === 0) {
+      // No tracking pixel is injected, so Exchange can send and file the clean Sent copy directly in one step.
+      transport = await openTransport(ctx, account, { ewsSaveToSent: true, ...(ewsHandle ? { ewsClient: ewsHandle.client } : {}) });
       const own = new Set(ctx.store.ownAddresses());
       const toSelfOnly = recipients.every((r) => own.has(r.address.toLowerCase()));
       const outcome = await sendUntracked(transport, { message, folders, runner });
-      if (ewsHandle) await saveEwsCleanSent(ewsHandle.client, message, messageId);
       return {
         outcome, ref,
         untrackedReason: toSelfOnly ? null : "the receipts service couldn't be reached",
       };
     }
+    transport = await openTransport(ctx, account, { ewsSaveToSent: false, ...(ewsHandle ? { ewsClient: ewsHandle.client } : {}) });
     const pixels = new Map(prepared.perRecipient.map((r) => [r.token, r.pixelUrl]));
     const outcome = await sendTracked(transport, {
       message, folders, runner,
@@ -183,7 +186,7 @@ async function deliver(ctx: ServiceContext, account: Account, draft: Draft, mess
     if (ref) await discardTracking(ctx, ref);
     throw error;
   } finally {
-    transport.close();
+    transport?.close();
     if (ewsHandle?.owned) ewsHandle.client.close();
   }
 }
@@ -223,6 +226,22 @@ async function afterSend(ctx: ServiceContext, account: Account, draft: Draft, de
     ctx.emit({ type: "mail_changed", accountId: account.id, threadIds: draft.threadId === null ? [] : [draft.threadId] });
     // Pull the Sent copy in so the thread, and the tracked row's thread link, show up now.
     void ctx.syncs.get(account.id).syncNow().catch((e: Error) => log.warn("sync after send failed", { reason: e.message }));
+    // If any recipient is another local account in Flint, poke its INBOX shortly after delivery so non-IDLE accounts pick it up fast.
+    const rcptAddrs = new Set([...draft.to, ...draft.cc, ...draft.bcc].map((a) => a.address.trim().toLowerCase()));
+    const localTargets = store.listAccounts().filter((a) =>
+      a.id !== account.id
+      && a.enabled
+      && ctx.syncs.isRunning(a.id)
+      && (rcptAddrs.has(a.email.toLowerCase()) || a.aliases.some((al) => rcptAddrs.has(al.toLowerCase()))),
+    );
+    if (localTargets.length > 0) {
+      const timer = setTimeout(() => {
+        for (const target of localTargets) {
+          if (ctx.syncs.isRunning(target.id)) ctx.syncs.get(target.id).pokeInbox();
+        }
+      }, 4_000);
+      timer.unref?.();
+    }
   } catch (error) {
     log.warn("post-send bookkeeping failed", { reason: (error as Error).message });
   }

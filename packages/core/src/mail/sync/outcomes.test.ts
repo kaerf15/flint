@@ -81,4 +81,22 @@ describe("newMailEvents", () => {
     const withText = batchFor([{ uid: 2, subject: "Body", snippet: "See you at noon" }]);
     expect(newMailEvents({ store, accountId: seed.account.id }, withText, "INBOX", NOW)[0]).toMatchObject({ snippet: "See you at noon" });
   });
+
+  it("emits new_mail when another local account sends to this account, while still skipping self-to-same-account mail", () => {
+    const { store, seed } = setup();
+    const other = store.createAccount({
+      email: "work@example.org", name: "Work", provider: "imap", authKind: "password",
+      imapHost: "imap.example.org", imapPort: 993, imapSecure: true,
+      smtpHost: "smtp.example.org", smtpPort: 465, smtpSecure: true, username: "work@example.org",
+    });
+    const items = [
+      msg({ uid: 10, subject: "Cross-account", from: [{ name: "Work", address: other.email }], to: [{ name: "Me", address: seed.account.email }] }),
+      msg({ uid: 11, subject: "Same-account self", from: [{ name: "Me", address: seed.account.email }], to: [{ name: "Me", address: seed.account.email }] }),
+    ];
+    const outcomes = store.ingestMessages(seed.account.id, seed.inbox.id, items, { evaluate: true });
+    expect(outcomes.map((o) => o.fromMe)).toEqual([false, true]);
+    const events = newMailEvents({ store, accountId: seed.account.id }, { folder: seed.inbox, items, outcomes, structures: new Map(), evaluated: true }, "INBOX", NOW);
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({ type: "new_mail", subject: "Cross-account", category: "people" });
+  });
 });

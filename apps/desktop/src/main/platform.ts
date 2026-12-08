@@ -35,7 +35,11 @@ export function createPlatform(dataDir: string, hooks: PlatformHooks): Platform 
   const copyText = createClipboardCopier({ clipboard });
   const notify = createNotifier({
     isSupported: () => Notification.isSupported(),
-    create: (options) => new Notification(options),
+    create: (options) => {
+      const n = new Notification(options);
+      n.on("failed", (_event, error) => log.warn("OS notification failed", { reason: error }));
+      return n;
+    },
     isMac: process.platform === "darwin",
     hooks: { onClick: hooks.onNotificationClick, onAction: hooks.onNotificationAction, onCopy: (text) => copyText(text, CODE_CLIPBOARD_CLEAR_MS) },
     warn: (message) => log.warn(message),

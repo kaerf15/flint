@@ -143,6 +143,15 @@ export class EwsAccountSync {
     this.#wake();
   }
 
+  /** Triggers a lightweight INBOX-only incremental delta pull if this account is running. */
+  pokeInbox(): void {
+    if (this.#stopped || this.#inboxFastRunning || this.#activeSync) return;
+    this.#inboxFastRunning = true;
+    const run = this.#cycle.catch(() => undefined).then(() => this.#syncInboxFast());
+    this.#cycle = run;
+    void run.finally(() => { this.#inboxFastRunning = false; });
+  }
+
   refreshSchedule(): void {
     if (this.#stopped) return;
     if (this.#effectivePollMs() <= 0) {
@@ -406,13 +415,10 @@ export class EwsAccountSync {
 
   #ensureInboxPoll(): void {
     if (this.#stopped || this.#inboxPollTimer || this.#effectivePollMs() <= 0) return;
-    const ms = this.#o.inboxPollMs ?? 60_000;
+    const ms = this.#o.inboxPollMs ?? 20_000;
     this.#inboxPollTimer = setInterval(() => {
       if (this.#stopped || this.#inboxFastRunning || this.#activeSync || this.#effectivePollMs() <= 0) return;
-      this.#inboxFastRunning = true;
-      const run = this.#cycle.catch(() => undefined).then(() => this.#syncInboxFast());
-      this.#cycle = run;
-      void run.finally(() => { this.#inboxFastRunning = false; });
+      this.pokeInbox();
     }, ms);
     this.#inboxPollTimer.unref?.();
   }
@@ -507,7 +513,14 @@ export class EwsAccountSync {
     const batches: Batch[] = [];
     for (const folder of ordered) {
       if (this.#closing) break;
-      await this.#syncOneFolder(client, folder, batches, serverTotals.get(folder.path));
+      if (folder.role === "inbox") {
+        // Flush INBOX notifications & body prefetch immediately instead of waiting for every other folder.
+        const inboxBatches: Batch[] = [];
+        await this.#syncOneFolder(client, folder, inboxBatches, serverTotals.get(folder.path));
+        if (inboxBatches.length > 0) await this.#afterBatches(inboxBatches);
+      } else {
+        await this.#syncOneFolder(client, folder, batches, serverTotals.get(folder.path));
+      }
     }
 
     await this.#afterBatches(batches);
@@ -700,9 +713,10 @@ export class EwsAccountSync {
       }
     }
 
-    // Apply rule & blocked-sender server actions and emit new_mail notifications.
+    // Apply rule & blocked-sender server actions and emit new_mail notifications for evaluated (incremental) batches.
     const inboxPath = store.getFolderByRole(accountId, "inbox")?.path ?? null;
     for (const b of batches) {
+      if (!b.evaluated) continue;
       const acted = await applyOutcomeActions({ store, accountId, actions: this.actions, emit }, b.outcomes);
       if (acted.length > 0) this.#emitChanged(acted);
       for (const ev of newMailEvents({ store, accountId }, b, inboxPath, this.#now())) emit(ev);
