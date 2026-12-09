@@ -59,12 +59,16 @@ function isQuietRead(item: AgentActivity): boolean {
 
 /** Folds consecutive reads by the same agent (newest first, a few minutes apart) into one entry. */
 export function foldReads(items: AgentActivity[]): ActivityEntry[] {
-  const runs = items.reduce<AgentActivity[][]>((acc, item) => {
-    const run = acc[acc.length - 1];
+  const runs: AgentActivity[][] = [];
+  for (const item of items) {
+    const run = runs[runs.length - 1];
     const prev = run?.[run.length - 1];
-    const joins = prev && isQuietRead(prev) && isQuietRead(item) && prev.agent === item.agent && Math.abs(prev.at - item.at) <= READ_BURST_GAP_MS;
-    return joins ? [...acc.slice(0, -1), [...run, item]] : [...acc, [item]];
-  }, []);
+    if (prev && isQuietRead(prev) && isQuietRead(item) && prev.agent === item.agent && Math.abs(prev.at - item.at) <= READ_BURST_GAP_MS) {
+      run.push(item);
+    } else {
+      runs.push([item]);
+    }
+  }
   return runs.map((run) => (run.length > 1 ? { kind: "reads", agent: run[0]!.agent, items: run } : { kind: "call", item: run[0]! }));
 }
 
@@ -86,6 +90,7 @@ const LISTED_TARGET_LABELS: Record<string, string> = {
   rules: "规则",
   signatures: "签名",
   templates: "模板",
+  settings: "设置",
   "read receipts": "已读回执",
   "agent activity": "智能体活动",
   "calendar invitations": "日历邀请",

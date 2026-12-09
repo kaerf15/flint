@@ -7,6 +7,7 @@ type Handlers = {
   run: (action: ThreadAction, ids: number[]) => void;
   snooze: (ids: number[]) => void;
   move: (ids: number[]) => void;
+  deleteForever?: (ids: number[]) => void;
   reply: (item: ThreadListItem, mode: "reply" | "replyAll" | "forward") => void;
   block: (item: ThreadListItem) => void;
   /** Drafts view. */
@@ -65,7 +66,9 @@ export function rowMenuItems(
     inInboxLike
       ? { id: "archive", label: `归档${subject}`, shortcut: "e", onSelect: () => h.run({ type: "archive" }, ids) }
       : { id: "inbox", label: `移至收件箱${subject}`, onSelect: () => h.run({ type: "inbox" }, ids) },
-    { id: "trash", label: `移至已删除${subject}`, shortcut: "#", danger: true, onSelect: () => h.run({ type: "trash" }, ids) },
+    view === "trash" && h.deleteForever
+      ? { id: "delete-forever", label: `彻底删除${subject}`, danger: true, onSelect: () => h.deleteForever!(ids) }
+      : { id: "trash", label: `移至已删除${subject}`, shortcut: "#", danger: true, onSelect: () => h.run({ type: "trash" }, ids) },
     { id: "pin", label: allPinned ? `取消星标${subject}` : `标记星标${subject}`, shortcut: "s", onSelect: () => h.run({ type: "pin", pinned: !allPinned }, ids) },
     { id: "read", label: anyUnread ? `标为已读${subject}` : `标为未读${subject}`, shortcut: "u", onSelect: () => h.run({ type: "read", read: anyUnread }, ids) },
     { id: "snooze", label: "稍后处理…", shortcut: "h", onSelect: () => h.snooze(ids) },

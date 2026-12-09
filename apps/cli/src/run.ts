@@ -9,8 +9,18 @@ export const EXIT_ERROR = 1;
 export const EXIT_NOT_RUNNING = 2;
 export const EXIT_USAGE = 64;
 
+function primaryCommand(argv: string[]): string | undefined {
+  for (let i = 0; i < argv.length; i++) {
+    const tok = argv[i]!;
+    if (tok === "--as") { i++; continue; }
+    if (tok.startsWith("-")) continue;
+    return tok;
+  }
+  return undefined;
+}
+
 function wantsAutostart(argv: string[], env: Record<string, string | undefined>): boolean {
-  if (argv.includes("daemon")) return false;
+  if (primaryCommand(argv) === "daemon") return false;
   return argv.includes("--autostart") || env.FLINT_AUTOSTART === "1";
 }
 

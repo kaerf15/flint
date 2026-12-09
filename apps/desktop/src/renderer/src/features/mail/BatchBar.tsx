@@ -6,7 +6,7 @@ import { useList } from "../../state/listStore";
 import { navStore, useNav } from "../../state/nav";
 import { useThreadActions } from "../../state/useActions";
 import { useToast } from "../../ui/Toast";
-import { deleteDraftRow, openMovePicker, openSnooze } from "./mailCommands";
+import { deleteDraftRow, openDeleteForever, openMovePicker, openSnooze } from "./mailCommands";
 import { OUT_OF_INBOX } from "./ReaderToolbar";
 import { categoryMenuItems } from "./rowMenu";
 
@@ -63,7 +63,11 @@ export function BatchBar() {
       ) : (
         <IconButton label="归档" shortcut="e" onClick={() => void run({ type: "archive" }, selected)}><Archive {...icon} /></IconButton>
       )}
-      <IconButton label="删除" shortcut="#" onClick={() => void run({ type: "trash" }, selected)}><Trash2 {...icon} /></IconButton>
+      {view === "trash" ? (
+        <IconButton label="彻底删除" onClick={() => openDeleteForever(selected)}><Trash2 {...icon} /></IconButton>
+      ) : (
+        <IconButton label="删除" shortcut="#" onClick={() => void run({ type: "trash" }, selected)}><Trash2 {...icon} /></IconButton>
+      )}
       <IconButton label={allPinned ? "取消星标" : "标记星标"} shortcut="s" onClick={() => void run({ type: "pin", pinned: !allPinned }, selected)}><Star {...icon} fill={allPinned ? "currentColor" : "none"} /></IconButton>
       <IconButton label={anyUnread ? "标为已读" : "标为未读"} shortcut="u" onClick={() => void run({ type: "read", read: anyUnread }, selected)}>
         {anyUnread ? <MailOpen {...icon} /> : <Mail {...icon} />}

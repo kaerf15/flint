@@ -5,7 +5,7 @@ import { bundleKey, threadKey } from "./grouping";
 import { isMailView } from "./viewMeta";
 
 export type NavView = Exclude<View, "search"> | "contacts";
-export type Overlay = "palette" | "shortcuts" | "snooze" | "move" | null;
+export type Overlay = "palette" | "shortcuts" | "snooze" | "move" | "deleteForever" | null;
 export type Recent = { id: string; label: string; view: NavView; accountId?: AccountId; folderId?: FolderId };
 export type NavTarget = { view: NavView; accountId?: AccountId; folderId?: FolderId; category?: Category };
 /** Quick filter over the list in view. Not saved: every view opens on "all". */

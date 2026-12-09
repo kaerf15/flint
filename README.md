@@ -12,16 +12,17 @@ A free, open-source, local-first mail client for macOS with a clean Foxmail-insp
 - **Verification codes.** Extracts sign-in codes from incoming mail into a quick banner, list chip, and notification with one-click or automatic clipboard copy. Codes stay in memory for 10 minutes and are never written to disk.
 - **Read receipts.** Per-recipient private pixel tokens backed by `services/receipts` that filter out Apple Mail Privacy Protection prefetches, bots, security scanners, and your own opens. Your Sent copy stays clean.
 - **Command palette.** `⌘K` searches commands, mail, contacts, folders, and settings with nested pages for snooze, move, theme, and layout.
-- **Local CLI & Agent Skill.** The `flint` command (**Settings → Agents**) lets scripts and local agents (Claude Code, Cursor, Codex, Gemini CLI, etc.) read, search, triage, manage contacts, export `.eml`, draft, and send mail through a local Unix socket with per-capability permissions and in-app send approval.
+- **Local CLI & Agent Skill.** The `flint` command (**Settings → Agents**) lets scripts and local agents (Claude Code, Cursor, Codex, Gemini CLI, etc.) run headless (`flint daemon start` / `--autostart`), read, search with cursor pagination, triage or permanently delete mail, manage contacts, rules, templates, signatures and settings, export `.eml`, draft with attachments/stdin, and send mail through a local Unix socket with per-capability permissions and in-app send approval.
 
 ```sh
+flint daemon start                                  # optional headless background mode
 flint status
 flint list --unread --limit 25
 flint search "from:carla has:attachment"
 flint read 4821
-flint contacts "carla"
-flint export 9102
+flint draft --to carla@example.com --subject "Report" --body - --attach report.pdf
 flint reply 4821 --body "Thanks, that works."
+flint delete-forever 4821 --yes
 ```
 
 ## Privacy

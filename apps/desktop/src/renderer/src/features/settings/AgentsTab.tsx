@@ -105,7 +105,7 @@ export function AgentsTab() {
             value={agents.modify}
             onChange={(e) => patchAgents({ modify: e.target.value as AgentsSettings["modify"] })}
           >
-            <option value="allow">允许（归档、星标、移动、创建草稿）</option>
+            <option value="allow">允许（归档、彻底删除、星标、移动、规则、模板、签名与草稿）</option>
             <option value="deny">禁止（仅允许只读查询）</option>
           </select>
         </div>
@@ -138,8 +138,8 @@ export function AgentsTab() {
             value={agents.accounts}
             onChange={(e) => patchAgents({ accounts: e.target.value as AgentsSettings["accounts"] })}
           >
-            <option value="allow">允许增删改邮箱账户</option>
-            <option value="deny">禁止修改账户配置</option>
+            <option value="allow">允许增删改邮箱账户与非敏感设置</option>
+            <option value="deny">禁止修改账户与设置</option>
           </select>
         </div>
       </div>

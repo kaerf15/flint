@@ -3,26 +3,27 @@ import { FlintError } from "@flint/core/types";
 import { emit, parseId, plural, resolveAccountId, type Ctx } from "../ctx";
 import { renderTable } from "../table";
 
-const COND_FIELDS = new Set<RuleCondition["field"]>(["from", "to", "cc", "subject", "body", "list_id", "has_attachment"]);
+const COND_FIELDS = new Set<RuleCondition["field"]>(["from", "to", "cc", "any_recipient", "subject", "body", "list_id", "has_attachment"]);
 const COND_OPS = new Set<RuleCondition["op"]>(["contains", "equals", "ends_with", "matches", "is_true"]);
 const CATEGORIES = new Set<Category>(["people", "notifications", "newsletters"]);
 
 export function parseCondition(spec: string): RuleCondition {
   const first = spec.indexOf(":");
-  const second = first >= 0 ? spec.indexOf(":", first + 1) : -1;
-  if (first <= 0 || second <= first + 1) {
-    throw new FlintError("invalid", `Invalid --where "${spec}". Use field:op:value (e.g. from:contains:github.com, subject:matches:^\\[CI\\]).`);
+  if (first <= 0) {
+    throw new FlintError("invalid", `Invalid --where "${spec}". Use field:op:value (e.g. from:contains:github.com, has_attachment:is_true).`);
   }
+  const second = spec.indexOf(":", first + 1);
   const field = spec.slice(0, first).trim() as RuleCondition["field"];
-  const op = spec.slice(first + 1, second).trim() as RuleCondition["op"];
-  const value = spec.slice(second + 1);
+  const op = (second >= 0 ? spec.slice(first + 1, second) : spec.slice(first + 1)).trim() as RuleCondition["op"];
+  const value = second >= 0 ? spec.slice(second + 1) : "";
   if (!COND_FIELDS.has(field)) {
     throw new FlintError("invalid", `Unknown condition field "${field}". Use: ${[...COND_FIELDS].join(", ")}.`);
   }
   if (!COND_OPS.has(op)) {
     throw new FlintError("invalid", `Unknown condition op "${op}". Use: ${[...COND_OPS].join(", ")}.`);
   }
-  if (!value.trim()) throw new FlintError("invalid", `Condition "${spec}" needs a non-empty value.`);
+  if (op === "is_true") return { field, op, value: value.trim() || "true" };
+  if (second <= first + 1 || !value.trim()) throw new FlintError("invalid", `Condition "${spec}" needs a non-empty value.`);
   return { field, op, value };
 }
 

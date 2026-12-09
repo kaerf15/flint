@@ -31,14 +31,16 @@ app.setPath("userData", process.env.FLINT_DATA_DIR?.trim() || join(app.getPath("
 registerAppScheme();
 
 const isDev = !app.isPackaged;
-const isHeadless = process.argv.includes("--headless") || process.env.FLINT_HEADLESS === "1";
-if (isHeadless && isMac) app.dock?.hide();
+let headless = process.argv.includes("--headless") || process.env.FLINT_HEADLESS === "1";
+if (headless && isMac) app.dock?.hide();
 // Packaged builds never honor environment overrides for the renderer URL or the mock service.
 const devUrl = isDev ? process.env.ELECTRON_RENDERER_URL : undefined;
 const appUrl = devUrl ?? APP_URL;
 const appOrigin = devUrl ? new URL(devUrl).origin : APP_ORIGIN;
 
 let mainWindow: BrowserWindow | null = null;
+let updatesController: UpdateController | null = null;
+let updatesStarted = false;
 
 declare const __FLINT_GOOGLE_CLIENT__: { clientId: string; clientSecret: string };
 /** Set at build time (electron.vite.config.ts); empty in builds made without it. */
@@ -93,6 +95,19 @@ function flushDrafts(): Promise<void> {
     ipcMain.on(CHANNELS.draftsFlushed, onAnswer);
     win.webContents.send(CHANNELS.flushDrafts);
   });
+}
+
+function promoteToGui(): void {
+  if (headless) {
+    headless = false;
+    if (activeDataDir) rmSync(join(activeDataDir, "daemon.pid"), { force: true });
+    if (isMac) void app.dock?.show();
+    if (updatesController && !updatesStarted) {
+      updatesStarted = true;
+      updatesController.start();
+    }
+  }
+  ensureWindow();
 }
 
 function ensureWindow(): void {
@@ -204,6 +219,7 @@ async function main(): Promise<void> {
         },
       })
     : null;
+  updatesController = updates;
   installMenu({ isMac, isDev, send: sendMenu, ...(updates ? { checkForUpdates: () => updates.check(true) } : {}) });
 
   const result = await bootstrapService({
@@ -218,7 +234,8 @@ async function main(): Promise<void> {
     },
   });
   if (!result.ok) {
-    dialog.showErrorBox("Flint 无法启动", `邮件引擎加载失败。\n\n${result.message}`);
+    if (headless) process.stderr.write(`Flint failed to start: ${result.message}\n`);
+    else dialog.showErrorBox("Flint 无法启动", `邮件引擎加载失败。\n\n${result.message}`);
     quitting = true;
     app.exit(1);
     return;
@@ -243,7 +260,7 @@ async function main(): Promise<void> {
   const applySettings = (s: { receipts: { endpoint: string }; inbox: { blockTrackers: boolean }; appearance: { theme: "system" | "dark" | "light" }; updates: { mode: UpdateMode } }): void => {
     const modeChanged = updateMode !== s.updates.mode;
     updateMode = s.updates.mode;
-    if (modeChanged) updates?.modeChanged();
+    if (modeChanged && !headless) updates?.modeChanged();
     filter.update({ receiptsHost: receiptsHostFromEndpoint(s.receipts.endpoint), blockTrackers: s.inbox.blockTrackers });
     nativeTheme.themeSource = s.appearance.theme;
   };
@@ -263,7 +280,7 @@ async function main(): Promise<void> {
   badge.request();
 
   const daemonPidFile = join(dataDir, "daemon.pid");
-  if (isHeadless) {
+  if (headless) {
     try { writeFileSync(daemonPidFile, `${process.pid}\n`, { mode: 0o600 }); } catch { /* ignore */ }
     log.info("started in headless daemon mode", { pid: process.pid });
   } else {
@@ -271,8 +288,11 @@ async function main(): Promise<void> {
     openWindow(dataDir);
     const initialMailto = process.argv.find((a) => a.toLowerCase().startsWith("mailto:"));
     if (initialMailto) composeTo(initialMailto);
+    if (updates) {
+      updatesStarted = true;
+      updates.start();
+    }
   }
-  updates?.start();
   // Connections die while the Mac sleeps or when the user toggles/switches VPN or network interfaces;
   // coalesce wake and OS route/proxy change events into a single clean reconnect on the current route.
   networkWatcher = watchNetworkChanges(() => {
@@ -282,11 +302,10 @@ async function main(): Promise<void> {
   powerMonitor.on("resume", () => {
     networkWatcher?.trigger();
     // A Mac that slept through the hourly check looks again on wake.
-    updates?.check(false);
+    if (!headless) updates?.check(false);
   });
   app.on("activate", () => {
-    if (isMac) void app.dock?.show();
-    ensureWindow();
+    promoteToGui();
   });
 }
 
@@ -294,28 +313,26 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   const cleanDaemonPid = (): void => {
-    if (isHeadless && activeDataDir) rmSync(join(activeDataDir, "daemon.pid"), { force: true });
+    if (headless && activeDataDir) rmSync(join(activeDataDir, "daemon.pid"), { force: true });
   };
-  if (isHeadless) {
+  if (headless) {
     const shutdown = (): void => { app.quit(); };
     process.on("SIGTERM", shutdown);
     process.on("SIGINT", shutdown);
   }
   app.on("second-instance", (_e, argv) => {
     if (argv.includes("--headless")) return;
-    if (isMac) void app.dock?.show();
-    if (activeDataDir) rmSync(join(activeDataDir, "daemon.pid"), { force: true });
-    ensureWindow();
+    promoteToGui();
     const mailto = argv.find((a) => a.toLowerCase().startsWith("mailto:"));
     if (mailto) composeTo(mailto);
   });
   app.on("open-url", (event, url) => {
     event.preventDefault();
-    if (isMac) void app.dock?.show();
+    promoteToGui();
     composeTo(url);
   });
   app.on("window-all-closed", () => {
-    if (!isMac && !isHeadless) app.quit();
+    if (!isMac && !headless) app.quit();
   });
   app.on("before-quit", (event) => {
     if (quitReady || !service) {
@@ -339,7 +356,7 @@ if (!app.requestSingleInstanceLock()) {
   });
   void app.whenReady().then(main).catch((err: unknown) => {
     cleanDaemonPid();
-    if (!isHeadless) dialog.showErrorBox("Flint 无法启动", err instanceof Error ? err.message : String(err));
+    if (!headless) dialog.showErrorBox("Flint 无法启动", err instanceof Error ? err.message : String(err));
     else process.stderr.write(`Flint failed to start: ${err instanceof Error ? err.message : String(err)}\n`);
     app.exit(1);
   });

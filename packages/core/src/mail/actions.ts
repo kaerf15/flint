@@ -103,7 +103,8 @@ export class ServerActions {
             const res = await this.runner.run((c) => withMailbox(c, g.path, () => moveCreating(c, uidSet(g), target.path)));
             const movedUids = res?.uidMap ? [...res.uidMap.values()] : [];
             if (movedUids.length === 0) throw new Error("Gmail moved the message to Trash but did not report its new UID.");
-            await this.runner.run((c) => withMailbox(c, target.path, () => c.messageDelete(movedUids.join(","), { uid: true })));
+            const delRes = await this.runner.run((c) => withMailbox(c, target.path, () => c.messageDelete(movedUids.join(","), { uid: true })));
+            if (delRes === false) throw new Error("Gmail refused to expunge the message from Trash.");
           } catch (error) {
             const message = (error as Error).message || "The server refused to delete the message permanently.";
             log.warn("gmail permanent delete failed", { folder: g.path, reason: message });

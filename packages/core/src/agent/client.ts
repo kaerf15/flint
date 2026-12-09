@@ -49,7 +49,7 @@ function toFlintError(code: string, message: string): FlintError {
 export function connectAgent(opts: ConnectOptions = {}): AgentClient {
   const dir = opts.dataDir ?? defaultDataDir();
   const defaults = agentPaths(dir);
-  const socketPath = opts.socketPath ?? readSocketPointer(dir) ?? defaults.socketPath;
+  const socketPath = opts.socketPath ?? process.env.FLINT_SOCKET?.trim() ?? readSocketPointer(dir) ?? defaults.socketPath;
   const tokenPath = opts.tokenPath ?? defaults.tokenPath;
   const agent = opts.agent ?? "agent";
 
@@ -143,4 +143,28 @@ export function connectAgent(opts: ConnectOptions = {}): AgentClient {
       return (...params: unknown[]) => call(prop, params);
     },
   }) as unknown as AgentClient;
+}
+
+/** Lightweight authenticated liveness check (/v1/health) that does not write an Agent Activity entry. */
+export async function pingAgent(opts: ConnectOptions = {}): Promise<boolean> {
+  const dir = opts.dataDir ?? defaultDataDir();
+  const defaults = agentPaths(dir);
+  const socketPath = opts.socketPath ?? process.env.FLINT_SOCKET?.trim() ?? readSocketPointer(dir) ?? defaults.socketPath;
+  const tokenPath = opts.tokenPath ?? defaults.tokenPath;
+  let token: string;
+  try {
+    token = readFileSync(tokenPath, "utf8").trim();
+  } catch {
+    return false;
+  }
+  return new Promise<boolean>((resolve) => {
+    const req = request({ socketPath, method: "GET", path: "/v1/health", headers: { authorization: `Bearer ${token}` } }, (res) => {
+      res.resume();
+      // Older Flint builds without /v1/health return 404 after passing auth, which still proves Flint is running.
+      resolve(res.statusCode === 200 || res.statusCode === 404);
+    });
+    req.setTimeout(2000, () => { req.destroy(); resolve(false); });
+    req.on("error", () => resolve(false));
+    req.end();
+  });
 }

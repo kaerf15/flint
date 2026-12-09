@@ -634,7 +634,7 @@ describe("permanent delete, pagination, compose attachments, library, rules, set
       addAttachment: d,
       removeAttachment: { ...d, attachments: [] },
       listTemplates: [{ id: 4, name: "Weekly", subject: "Weekly", html: "<p>tpl</p>" }],
-      listSignatures: [{ id: 9, name: "Work", html: "<p>Best</p>", accountIds: [], defaultForNew: false, defaultForReply: false }],
+      listSignatures: [{ id: 9, name: "Work", html: "<p>Best</p>", accountIds: [], defaultNew: false, defaultReply: false }],
     });
     const r = await exec(
       ["draft", "--to", "a@b.co", "--subject", "Report", "--body", "-", "--attach", "/tmp/doc.pdf", "--template", "Weekly", "--signature", "Work"],
@@ -664,8 +664,8 @@ describe("permanent delete, pagination, compose attachments, library, rules, set
       listTemplates: [{ id: 1, name: "Intro", subject: "Hi", html: "<p>Hello</p>" }],
       saveTemplate: { id: 2, name: "Thanks", subject: "TY", html: "<p>Thanks</p>" },
       deleteTemplate: undefined,
-      listSignatures: [{ id: 1, name: "Work", html: "<p>Alex</p>", accountIds: [], defaultForNew: true, defaultForReply: false }],
-      saveSignature: { id: 2, name: "Short", html: "<p>A</p>", accountIds: [], defaultForNew: false, defaultForReply: true },
+      listSignatures: [{ id: 1, name: "Work", html: "<p>Alex</p>", accountIds: [], defaultNew: true, defaultReply: false }],
+      saveSignature: { id: 2, name: "Short", html: "<p>A</p>", accountIds: [], defaultNew: false, defaultReply: true },
       deleteSignature: undefined,
       listRules: [{
         id: 3, name: "News", enabled: true, accountId: null, match: "all",
@@ -736,5 +736,62 @@ describe("permanent delete, pagination, compose attachments, library, rules, set
     expect(r.code).toBe(0);
     expect(starts).toBe(1);
     expect(r.out).toContain("me@x.co");
+
+    // Searching for the word "daemon" must still trigger autostart, unlike `flint daemon ...`
+    booted = false;
+    const f2 = fakeClient({
+      listThreads: () => {
+        if (!booted) throw new AppNotRunningError();
+        return { items: [], bundles: [], nextCursor: null };
+      },
+    });
+    const searchRes = await exec(["--autostart", "search", "daemon"], f2, {
+      startDaemon: async () => { starts++; booted = true; },
+    });
+    expect(searchRes.code).toBe(0);
+    expect(starts).toBe(2);
+  });
+
+  it("validates settings keys before writing and supports any_recipient & is_true in rules", async () => {
+    const f = fakeClient({
+      getCliSettings: { sync: { pollIntervalMinutes: 5 } },
+      updateCliSettings: { sync: { pollIntervalMinutes: 5 } },
+      listRules: [],
+      saveRule: {
+        id: 9, name: "Att", enabled: true, accountId: null, match: "all",
+        conditions: [
+          { field: "any_recipient", op: "contains", value: "ops@" },
+          { field: "has_attachment", op: "is_true", value: "true" },
+        ],
+        actions: [{ type: "notify", enabled: false }],
+        sortOrder: 0,
+      },
+    });
+
+    // Unknown key or prototype key must fail BEFORE calling updateCliSettings
+    const badTypo = await exec(["settings", "set", "sync.nonExistent", "10"], f);
+    expect(badTypo.code).toBe(1);
+    expect(badTypo.err).toContain("Unknown setting");
+    const badProto = await exec(["settings", "set", "__proto__.polluted", "true"], f);
+    expect(badProto.code).toBe(1);
+    const badAgents = await exec(["settings", "set", "agents.send", "allow"], f);
+    expect(badAgents.code).toBe(1);
+    expect(f.calls.some((c) => c.method === "updateCliSettings")).toBe(false);
+
+    // Rules: any_recipient + has_attachment:is_true without trailing value + notify:off
+    const ruleRes = await exec([
+      "rule", "add", "--name", "Att",
+      "--where", "any_recipient:contains:ops@",
+      "--where", "has_attachment:is_true",
+      "--do", "notify:off",
+    ], f);
+    expect(ruleRes.code).toBe(0);
+    expect(f.calls.find((c) => c.method === "saveRule")?.params[0]).toMatchObject({
+      conditions: [
+        { field: "any_recipient", op: "contains", value: "ops@" },
+        { field: "has_attachment", op: "is_true", value: "true" },
+      ],
+      actions: [{ type: "notify", enabled: false }],
+    });
   });
 });

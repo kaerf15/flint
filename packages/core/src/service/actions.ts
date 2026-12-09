@@ -20,15 +20,14 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
   const move = inverseMove(store);
   const categories = categoriesApi(ctx);
 
-  async function purgeThreads(ids: ThreadId[]): Promise<{ deleted: number }> {
-    const t = threadIds.parse(ids);
-    if (t.length === 0) return { deleted: 0 };
-    const locs = store.getThreadMessageLocations(t);
+  async function purgeLocations(locs: ReturnType<typeof store.getThreadMessageLocations>): Promise<{ deleted: number }> {
     if (locs.length === 0) return { deleted: 0 };
 
     const byAccount = new Map<AccountId, typeof locs>();
     for (const loc of locs) {
-      byAccount.set(loc.accountId, [...(byAccount.get(loc.accountId) ?? []), loc]);
+      const list = byAccount.get(loc.accountId);
+      if (list) list.push(loc);
+      else byAccount.set(loc.accountId, [loc]);
     }
 
     const failedIds = new Set<number>();
@@ -78,21 +77,16 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
     },
 
     async deleteForever(ids) {
-      return purgeThreads(ids);
+      const t = threadIds.parse(ids);
+      if (t.length === 0) return { deleted: 0 };
+      return purgeLocations(store.getThreadMessageLocations(t));
     },
 
     async emptyTrash(accountId) {
       if (accountId !== undefined && !store.getAccount(accountId)) {
         throw new FlintError("not_found", "That account no longer exists.");
       }
-      const ids: ThreadId[] = [];
-      for (let cursor: string | undefined; ;) {
-        const page = store.listThreads({ view: "trash", accountId, limit: 200, ...(cursor ? { cursor } : {}) }, ctx.now());
-        ids.push(...page.items.map((x) => x.id));
-        if (!page.nextCursor) break;
-        cursor = page.nextCursor;
-      }
-      return purgeThreads(ids);
+      return purgeLocations(store.getTrashMessageLocations(accountId));
     },
 
     async markSpam(ids, spam) {

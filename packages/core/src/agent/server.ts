@@ -278,6 +278,7 @@ export async function startAgentServer(opts: AgentServerOptions): Promise<AgentS
     const path = (req.url ?? "").split("?")[0];
     const route = async () => {
       if (!authorized(req, token)) return fail(res, "auth", "Missing or wrong token. Reopen Flint and try again.");
+      if (req.method === "GET" && path === "/v1/health") return sendJson(res, 200, { ok: true });
       if (req.method === "POST" && path === "/v1/call") return handleCall(req, res);
       if (req.method === "GET" && path === "/v1/events") return handleEvents(req, res);
       return fail(res, "not_found", "No such endpoint.");

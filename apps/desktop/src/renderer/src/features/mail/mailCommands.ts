@@ -13,6 +13,11 @@ export function openMovePicker(ids: number[]): void {
   if (ids.length) navStore.getState().showOverlay("move", ids);
 }
 
+export function openDeleteForever(ids: number[]): void {
+  const valid = ids.filter((id) => id > 0);
+  if (valid.length) navStore.getState().showOverlay("deleteForever", valid);
+}
+
 export function compose(): void {
   openComposer({ mode: "new" });
 }

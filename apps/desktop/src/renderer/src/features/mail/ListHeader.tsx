@@ -3,11 +3,13 @@ import { ChevronDown, ChevronLeft, ListFilter, MoreHorizontal } from "lucide-rea
 import clsx from "clsx";
 import { useShallow } from "zustand/react/shallow";
 import type { Category, ThreadId } from "@flint/core";
+import { flint } from "../../lib/api";
 import { Button, Dialog, IconButton, Menu, useToast } from "../../ui";
 import type { MenuItem } from "../../ui";
 import { PaneHeader } from "../../shell/PaneHeader";
 import { SyncButton } from "../../shell/SyncButton";
 import { useApp } from "../../state/AppContext";
+import { listStore, useList } from "../../state/listStore";
 import { attachmentsFilterable, filterable, navStore, useNav, type ListFilter as Filter } from "../../state/nav";
 import { syncSummary } from "../../state/sidebarModel";
 import { useThreadActions } from "../../state/useActions";
@@ -72,12 +74,36 @@ export function ListHeader() {
   const nav = useNav(useShallow((s) => ({
     view: s.view, accountId: s.accountId, folderId: s.folderId, category: s.category, search: s.search, searchOpen: s.searchOpen, listFilter: s.listFilter,
   })));
+  const hasTrashItems = useList((s) => s.raw.length > 0);
+  const toast = useToast();
+  const [emptyOpen, setEmptyOpen] = useState(false);
+  const [emptying, setEmptying] = useState(false);
   const { triage, dialog } = useBundleTriage();
   const folders = sidebar?.accounts.flatMap((a) => a.folders) ?? [];
   const title = viewTitle(nav, folders);
   const scoped = accounts.length > 1 && SCOPED_VIEWS.has(nav.view) && !(nav.searchOpen && nav.search.trim());
   const bundle = isBundleCategory(nav.category) ? nav.category : null;
   const sync = useMemo(() => syncSummary(sidebar), [sidebar]);
+  const inTrash = nav.view === "trash" && !(nav.searchOpen && nav.search.trim());
+  const scopedAccount = nav.accountId ? accounts.find((a) => a.id === nav.accountId) : undefined;
+
+  const confirmEmptyTrash = async () => {
+    if (emptying) return;
+    setEmptying(true);
+    try {
+      const res = await flint.emptyTrash(nav.accountId);
+      setEmptyOpen(false);
+      navStore.getState().openThread(null);
+      navStore.getState().clearSelected();
+      navStore.getState().setLastUndo(null);
+      await listStore.getState().refresh();
+      toast.show({ message: res.deleted > 0 ? `已清空已删除（彻底删除 ${res.deleted} 封邮件）` : "已删除本就为空" });
+    } catch (err) {
+      toast.show({ message: err instanceof Error ? err.message : "清空已删除失败，请重试。", level: "error" });
+    } finally {
+      setEmptying(false);
+    }
+  };
 
   const scopeItems: MenuItem[] = [
     { id: "all", label: "所有账户", checked: nav.accountId === undefined, onSelect: () => navStore.getState().go({ view: nav.view }) },
@@ -129,6 +155,9 @@ export function ListHeader() {
         </>
       }
     >
+      {inTrash && hasTrashItems ? (
+        <Button size="sm" variant="ghost" onClick={() => setEmptyOpen(true)}>清空已删除</Button>
+      ) : null}
       {bundle ? <Menu items={bundleItems} placement="bottom-end" trigger={<IconButton label={`更多${CATEGORY_TITLES[bundle]}操作`}><MoreHorizontal {...ICON} /></IconButton>} /> : null}
       {filterable(nav) ? (
         <Menu
@@ -142,6 +171,25 @@ export function ListHeader() {
         />
       ) : null}
       {dialog}
+      <Dialog
+        open={emptyOpen}
+        onClose={() => { if (!emptying) setEmptyOpen(false); }}
+        title={scopedAccount ? `清空 ${scopedAccount.email} 的已删除邮件？` : "清空所有已删除邮件？"}
+        footer={
+          <>
+            <Button variant="ghost" disabled={emptying} onClick={() => setEmptyOpen(false)}>取消</Button>
+            <Button variant="danger" disabled={emptying} onClick={() => void confirmEmptyTrash()}>
+              {emptying ? "正在清空…" : "清空已删除"}
+            </Button>
+          </>
+        }
+      >
+        <p className="t-body">
+          {scopedAccount
+            ? `将从服务器和本地永久删除 ${scopedAccount.email} 已删除文件夹中的所有邮件，此操作无法撤销。`
+            : "将从服务器和本地永久删除所有账户已删除文件夹中的邮件，此操作无法撤销。"}
+        </p>
+      </Dialog>
     </PaneHeader>
   );
 }

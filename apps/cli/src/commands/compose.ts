@@ -69,12 +69,26 @@ function draftLine(d: Draft): string {
   return lines.join("\n");
 }
 
+async function applyOptionalEdits(ctx: Ctx, draft: Draft, opts: ComposeOpts, includeToSubject = false): Promise<Draft> {
+  const patch: DraftPatch = {};
+  const to = parseAddresses(opts.to);
+  const cc = parseAddresses(opts.cc);
+  const bcc = parseAddresses(opts.bcc);
+  const signatureId = await resolveSignatureId(ctx, opts.signature);
+  if (includeToSubject && to.length) patch.to = to;
+  if (cc.length) patch.cc = cc;
+  if (bcc.length) patch.bcc = bcc;
+  if (includeToSubject && opts.subject !== undefined) patch.subject = opts.subject;
+  if (signatureId !== undefined) patch.signatureId = signatureId;
+  const updated = Object.keys(patch).length ? await ctx.client.updateDraft(draft.id, patch) : draft;
+  return attachFiles(ctx, updated, opts.attach);
+}
+
 async function newDraft(ctx: Ctx, opts: ComposeOpts): Promise<Draft> {
   const to = parseAddresses(opts.to);
   if (to.length === 0) throw new FlintError("invalid", "Add a recipient with --to.");
   const templateId = await resolveTemplateId(ctx, opts.template);
-  const signatureId = await resolveSignatureId(ctx, opts.signature);
-  let created = await ctx.client.createDraft({
+  const created = await ctx.client.createDraft({
     mode: "new",
     accountId: await resolveAccountId(ctx, opts.account),
     to,
@@ -82,14 +96,7 @@ async function newDraft(ctx: Ctx, opts: ComposeOpts): Promise<Draft> {
     html: await bodyHtml(ctx, opts),
     ...(templateId !== undefined ? { templateId } : {}),
   });
-  const patch: DraftPatch = {};
-  const cc = parseAddresses(opts.cc);
-  const bcc = parseAddresses(opts.bcc);
-  if (cc.length) patch.cc = cc;
-  if (bcc.length) patch.bcc = bcc;
-  if (signatureId !== undefined) patch.signatureId = signatureId;
-  if (Object.keys(patch).length) created = await ctx.client.updateDraft(created.id, patch);
-  return attachFiles(ctx, created, opts.attach);
+  return applyOptionalEdits(ctx, created, opts, false);
 }
 
 export async function draft(ctx: Ctx, opts: ComposeOpts): Promise<void> {
@@ -142,24 +149,13 @@ export async function draftUpdate(
 }
 
 async function replyOrForward(ctx: Ctx, idRaw: string, mode: "reply" | "replyAll" | "forward", opts: ComposeOpts): Promise<void> {
-  const to = parseAddresses(opts.to);
-  const cc = parseAddresses(opts.cc);
-  const bcc = parseAddresses(opts.bcc);
-  if (mode === "forward" && to.length === 0) throw new FlintError("invalid", "Add a recipient with --to.");
+  if (mode === "forward" && parseAddresses(opts.to).length === 0) throw new FlintError("invalid", "Add a recipient with --to.");
   const html = await bodyHtml(ctx, opts);
   const thread = await ctx.client.getThread(parseId(idRaw));
   const target = [...thread.messages].reverse().find((m) => !m.isFromMe) ?? thread.messages.at(-1);
   if (!target) throw new FlintError("not_found", "That thread has no messages.");
-  let d = await ctx.client.createDraft({ mode, messageId: target.id, html });
-  const patch: DraftPatch = {};
-  if (to.length) patch.to = to;
-  if (cc.length) patch.cc = cc;
-  if (bcc.length) patch.bcc = bcc;
-  if (opts.subject !== undefined) patch.subject = opts.subject;
-  const sig = await resolveSignatureId(ctx, opts.signature);
-  if (sig !== undefined) patch.signatureId = sig;
-  if (Object.keys(patch).length) d = await ctx.client.updateDraft(d.id, patch);
-  d = await attachFiles(ctx, d, opts.attach);
+  const created = await ctx.client.createDraft({ mode, messageId: target.id, html });
+  const d = await applyOptionalEdits(ctx, created, opts, true);
   emit(ctx, d, draftLine);
 }
 

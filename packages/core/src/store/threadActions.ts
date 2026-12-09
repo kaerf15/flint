@@ -1,5 +1,5 @@
 import { tx } from "../db/open";
-import { FlintError, type FolderId, type MailboxRole, type MessageRowId, type ThreadId } from "../types";
+import { FlintError, type AccountId, type FolderId, type MailboxRole, type MessageRowId, type ThreadId } from "../types";
 import type { AccountsRepo } from "./accounts";
 import type { FoldersRepo } from "./folders";
 import type { MessagesRepo } from "./messages";
@@ -207,6 +207,30 @@ export class ThreadActionsRepo {
     return this.messages.getMessageLocations(msgIds);
   }
 
+  /**
+   * Returns non-draft message locations currently located in a Trash folder (role = 'trash').
+   * Never includes Inbox/Archive siblings from the same thread, and spans all accounts when accountId is omitted.
+   */
+  getTrashMessageLocations(accountId?: AccountId): MessageLocation[] {
+    const rows = accountId !== undefined
+      ? this.q.all<{ id: number }>(
+          `SELECT DISTINCT m.id FROM messages m
+           JOIN message_folders mf ON mf.message_id = m.id
+           JOIN folders f ON f.id = mf.folder_id
+           WHERE m.draft = 0 AND m.account_id = ? AND f.role = 'trash'
+           ORDER BY m.id`,
+          accountId,
+        )
+      : this.q.all<{ id: number }>(
+          `SELECT DISTINCT m.id FROM messages m
+           JOIN message_folders mf ON mf.message_id = m.id
+           JOIN folders f ON f.id = mf.folder_id
+           WHERE m.draft = 0 AND f.role = 'trash'
+           ORDER BY m.id`,
+        );
+    return this.messages.getMessageLocations(rows.map((r) => r.id));
+  }
+
   /** Permanently deletes messages from SQLite, FTS index, and prunes any threads left empty. */
   purgeMessages(messageIds: MessageRowId[]): ThreadId[] {
     if (messageIds.length === 0) return [];
@@ -237,7 +261,9 @@ export class ThreadActionsRepo {
     const out = new Map<number, number[]>();
     for (const part of chunks(messageIds)) {
       for (const r of this.q.all<{ message_id: number; folder_id: number }>(`SELECT message_id, folder_id FROM message_folders WHERE message_id IN (${Sql.marks(part.length)}) ORDER BY folder_id`, ...part)) {
-        out.set(r.message_id, [...(out.get(r.message_id) ?? []), r.folder_id]);
+        const list = out.get(r.message_id);
+        if (list) list.push(r.folder_id);
+        else out.set(r.message_id, [r.folder_id]);
       }
     }
     return out;

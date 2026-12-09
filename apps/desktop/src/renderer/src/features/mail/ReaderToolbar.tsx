@@ -11,7 +11,7 @@ import { replyTarget } from "../../state/compose";
 import { useInlineReply } from "../../state/inlineReply";
 import type { InlineReplyMode } from "../compose/inlineReplyTypes";
 import { RuleModal } from "../settings/RuleModal";
-import { openMovePicker } from "./mailCommands";
+import { openDeleteForever, openMovePicker } from "./mailCommands";
 import { PRINT_EVENT } from "./printThread";
 import styles from "./Reader.module.css";
 
@@ -78,7 +78,11 @@ export function ReaderToolbar({ thread }: { thread: ThreadDetail | undefined }) 
           <IconButton label="回复" shortcut="r" disabled={!target} onClick={() => reply("reply")}><Reply {...ICON} /></IconButton>
           <IconButton label="全部回复" shortcut="a" disabled={!target} onClick={() => reply("replyAll")}><ReplyAll {...ICON} /></IconButton>
           <IconButton label="转发" shortcut="f" disabled={!target} onClick={() => reply("forward")}><Forward {...ICON} /></IconButton>
-          <IconButton label="删除" shortcut="#" disabled={!thread} onClick={() => void run({ type: "trash" }, ids)}><Trash2 {...ICON} /></IconButton>
+          {view === "trash" ? (
+            <IconButton label="彻底删除" disabled={!thread} onClick={() => openDeleteForever(ids)}><Trash2 {...ICON} /></IconButton>
+          ) : (
+            <IconButton label="删除" shortcut="#" disabled={!thread} onClick={() => void run({ type: "trash" }, ids)}><Trash2 {...ICON} /></IconButton>
+          )}
           {inSpam ? (
             <IconButton label="非垃圾邮件" shortcut="!" disabled={!thread} onClick={() => void run({ type: "spam", spam: false }, ids)}><ShieldCheck {...ICON} /></IconButton>
           ) : null}

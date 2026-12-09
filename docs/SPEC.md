@@ -6,13 +6,13 @@ Visual rules live in `DESIGN.md`; this file covers behavior and architecture.
 
 ## 1. Goals
 
-- IMAP/SMTP for any provider (QQ Mail, Exmail, iCloud, Outlook, Fastmail, Proton Mail Bridge, custom), plus Gmail via Google OAuth (XOAUTH2) or app password.
+- IMAP/SMTP for any provider (QQ Mail, Exmail, NetEase 163/126, iCloud, Outlook, Fastmail, Proton Mail Bridge, custom), Gmail via Google OAuth (XOAUTH2) or app password, and Exchange Server via EWS (NTLMv2/Basic).
 - Clean three-pane workflow: unified inbox and per-account folders, Contacts view with full correspondence history, optional same-sender + same-subject conversation aggregation (`groupBySubject`), notification/newsletter categorization, stars, snooze, send later, undo send, follow-up reminders, templates, signatures per account, rules, blocked senders, search with operators, customizable keyboard shortcuts, split and full-screen layouts, light and dark themes.
 - Read receipts per recipient with no false positives (§6).
-- `flint` CLI + local agent API: list, read, search, contacts CRUD, `.eml` export, draft, send (with in-app approval), act on mail, invites/RSVP, receipts, account management, event stream. Every agent call is logged in Agent Activity.
+- `flint` CLI + local agent API: headless daemon (`flint daemon start` / `--autostart`), list/search with `--cursor` & `load-older`, read, contacts CRUD, `.eml` export, draft/update with attachments/stdin/templates/signatures, send (with in-app approval), act & permanently delete mail, rules & safe settings, invites/RSVP, receipts, account management, event stream. Every agent call is logged in Agent Activity.
 - Fast: local SQLite cache, optimistic actions, virtualized lists, oscillation-safe sandboxed HTML mail frames, first paint from cache before any network.
 
-Non-goals for v1: Exchange/EWS, Microsoft OAuth, full calendar management, team features (shared inbox, delegation, comments), meeting transcription, mobile apps, link-click tracking, end-to-end encryption.
+Non-goals for v1: Microsoft OAuth, full calendar management, team features (shared inbox, delegation, comments), meeting transcription, mobile apps, link-click tracking, end-to-end encryption.
 
 Anti-goals: a receipt that says "opened" when nobody opened it; storing raw IP addresses on the receipts service; any network call from the renderer that can leak that the user opened a message they sent; agents sending mail without the user's say-so when settings say "ask".
 
@@ -147,16 +147,19 @@ Order of checks:
 
 - Server in main: HTTP over a Unix socket at `<dataDir>/agent.sock` (chmod 600) and a bearer token in `<dataDir>/agent-token` (chmod 600, 32 random bytes hex, created on first run). The CLI reads both (honours `FLINT_DATA_DIR`).
 - `POST /v1/call` `{ method, params: unknown[], agent?: string }` → `{ ok: true, result } | { ok: false, error: { code, message } }`. `method` must be in `FLINT_METHODS`; tier from `METHOD_TIERS`: `admin` always rejected, `modify` per `settings.agents.modify`, `send` per `settings.agents.send` (`ask` → the scheduled send is created as `awaiting_approval` and the result says so; the user approves in Agent Activity). Every call (including reads) writes an `agent_activity` row with a one-line summary ("Read thread 'Freelancing Cycle 3'", "Archived 3 threads", "Queued mail to cindy@… for approval") and emits an `agent_activity` event.
+- `GET /v1/health` → authenticated liveness check (`200 { ok: true }`) that does not write an `agent_activity` entry.
 - `GET /v1/events` → server-sent events of `FlintEvent`.
-- When the app isn't running, the CLI prints "Flint isn't running. Open Flint, then try again." and exits 2.
-- CLI commands (all support `--json`; human output is compact tables; `--as <agent-name>` labels activity, default from `FLINT_AGENT` env or `cli`):
-  - `flint status` · `flint sync [account]` · `flint account list|show|autoconfig|test|add|update|sync|remove`
-  - `flint list [--view inbox|pinned|sent|drafts|archive|trash|spam|snoozed|blocked] [--account <email>] [--unread] [--focused] [--category people|notifications|newsletters] [--limit N]`
-  - `flint read <threadId> [--raw]` · `flint search "<query>" [--account <email>] [--limit N] [--server]` · `flint attachment <attachmentId>` · `flint export <messageId> [--out <path>]`
+- When the app isn't running, the CLI prints "Flint isn't running. Open Flint, then try again." and exits 2 (unless `--autostart` or `FLINT_AUTOSTART=1` is set, which starts the headless daemon automatically).
+- CLI commands (all support `--json`, `--autostart`; human output is compact tables; `--as <agent-name>` labels activity, default from `FLINT_AGENT` env or `cli`):
+  - `flint daemon status|start|stop` · `flint status` · `flint sync [account]` · `flint account list|show|autoconfig|test|add|update|sync|remove`
+  - `flint list [--view inbox|pinned|sent|drafts|archive|trash|spam|snoozed|blocked] [--account <email>] [--unread] [--focused] [--category people|notifications|newsletters] [--limit N] [--cursor <token>]` · `flint load-older`
+  - `flint read <threadId> [--raw]` · `flint search "<query>" [--account <email>] [--limit N] [--cursor <token>] [--server]` · `flint attachment <attachmentId>` · `flint export <messageId> [--out <path>]`
   - `flint folders [--account <email>]` · `flint folder create <name> [--account <email>]`
   - `flint contacts [query] [--limit N]` · `flint contact list|save|delete`
-  - `flint draft|reply|forward|send|drafts|draft-delete|queue|cancel`
-  - `flint archive|trash|pin|unpin|mark-read|unread|spam|mute|unmute|unsnooze <threadId...>` · `flint snooze <threadId> <when>` · `flint move <threadId> <folder>` · `flint categorize <threadId> <category> [--sender]` · `flint undo <token>`
+  - `flint draft|draft-show|draft-update|reply|forward|send|drafts|draft-delete|queue|cancel` (with `--attach`, `--body -`, `--template`, `--signature`)
+  - `flint templates` / `flint template list|save|delete` · `flint signatures` / `flint signature list|save|delete`
+  - `flint rules` / `flint rule list|add|enable|disable|delete|apply` · `flint settings [get <key> | set <key> <value>]`
+  - `flint archive|trash|pin|unpin|mark-read|unread|spam|mute|unmute|unsnooze <threadId...>` · `flint delete-forever <threadId...> --yes` · `flint empty-trash [--account <email>] --yes` · `flint snooze <threadId> <when>` · `flint move <threadId> <folder>` · `flint categorize <threadId> <category> [--sender]` · `flint undo <token>`
   - `flint block|unblock|blocked` · `flint unsubscribe <messageId>` · `flint invites` · `flint rsvp <threadId> yes|maybe|no` · `flint receipts [<trackedId>]` · `flint watch` · `flint activity`
 - If `<dataDir>/agent.sock` would exceed the Unix socket path limit, the server uses a short fallback path (`agentPaths(dataDir)`); the CLI resolves the same way, so nothing needs configuring.
 - Installing CLI & Skill: Settings → Agents installs `/usr/local/bin/flint` (or `~/.local/bin/flint`) and the `flint` Agent Skill (`~/.agents/skills/flint/SKILL.md`).

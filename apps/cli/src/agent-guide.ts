@@ -26,7 +26,7 @@ Codes: not_found, invalid, auth, network, permission, conflict, internal, usage.
 JSON on success (stdout)
   status          {accounts,sync,unread,drafts,queued,awaitingApproval}
   sync            {synced:true,account?:string}
-  daemon          status: {running,mode,pid,socket}; start: {started,alreadyRunning?,pid,socket}; stop: {stopped,pid}
+  daemon          status: {running,mode,pid,socketPath}; start: {started,alreadyRunning?,pid,socketPath}; stop: {stopped,pid}
   list, search    {"items":[{id,subject,participants,unreadCount,lastDate,...}],"bundles":[],"nextCursor":string|null}
   load-older      {loaded,hasMore}
   read            {id,accountId,subject,messages:[{id,from,to,cc,date,text,html,attachments:[{id,filename,size}]}]}
@@ -44,11 +44,11 @@ JSON on success (stdout)
   drafts          [{id,to,subject,...}]
   templates       [{id,name,subject,html}]
   template        list/save/delete
-  signatures      [{id,name,html,accountIds,defaultForNew,defaultForReply}]
+  signatures      [{id,name,html,accountIds,defaultNew,defaultReply}]
   signature       list/save/delete
   rules           [{id,name,enabled,accountId,match,conditions,actions}]
   rule            list/add/enable/disable/delete/apply
-  settings        get: settings object (or {key,value}); set: {key,value,settings}
+  settings        get: settings object (or {key,value}); set: {key,value}
   folders         [{id,account,name,role,unread}]
   folder          create: {id,accountId,path,name,role,unread,total}
   attachment      {path}

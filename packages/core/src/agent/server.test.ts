@@ -316,6 +316,15 @@ describe("agent server", () => {
     expect((await deny.call({ method: "rsvp", params: [5, "accepted"] })).status).toBe(403);
   });
 
+  it("serves authenticated /v1/health without recording agent activity", async () => {
+    const { h, act } = await boot();
+    expect((await rawRequest(h.socketPath, "GET", "/v1/health")).status).toBe(401);
+    const ok = await rawRequest(h.socketPath, "GET", "/v1/health", { token: h.token });
+    expect(ok.status).toBe(200);
+    expect(ok.json).toEqual({ ok: true });
+    expect(act.entries).toHaveLength(0);
+  });
+
   it("removes the socket on close", async () => {
     const { h } = await boot();
     await h.close();

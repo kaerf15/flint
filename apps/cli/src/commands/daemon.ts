@@ -2,7 +2,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { spawn } from "node:child_process";
-import { AppNotRunningError, connectAgent } from "@flint/core/agent/client";
+import { pingAgent } from "@flint/core/agent/client";
 import { agentPaths, defaultDataDir, readSocketPointer } from "@flint/core/agent/paths";
 import { FlintError } from "@flint/core/types";
 import { emit, type Ctx } from "../ctx";
@@ -11,6 +11,13 @@ const DAEMON_PID_FILE = "daemon.pid";
 
 export function daemonPidPath(env: NodeJS.ProcessEnv = process.env): string {
   return join(defaultDataDir(env), DAEMON_PID_FILE);
+}
+
+export function resolveSocketPath(env: NodeJS.ProcessEnv = process.env): string {
+  const explicit = env.FLINT_SOCKET?.trim();
+  if (explicit) return explicit;
+  const dataDir = defaultDataDir(env);
+  return readSocketPointer(dataDir) ?? agentPaths(dataDir).socketPath;
 }
 
 export function readDaemonPid(env: NodeJS.ProcessEnv = process.env): number | null {
@@ -47,13 +54,7 @@ export function resolveFlintAppBinary(explicit?: string, env: NodeJS.ProcessEnv 
 }
 
 async function isAgentResponsive(env: NodeJS.ProcessEnv): Promise<boolean> {
-  try {
-    const client = connectAgent({ agent: "cli", dataDir: defaultDataDir(env) });
-    await client.getSyncStatus();
-    return true;
-  } catch {
-    return false;
-  }
+  return pingAgent({ dataDir: defaultDataDir(env), socketPath: env.FLINT_SOCKET?.trim() || undefined });
 }
 
 export async function startHeadlessDaemon(opts: {
@@ -64,8 +65,7 @@ export async function startHeadlessDaemon(opts: {
 } = {}): Promise<{ started: boolean; alreadyRunning: boolean; pid: number | null; socketPath: string }> {
   const env = opts.env ?? process.env;
   const sleep = opts.sleep ?? ((ms: number) => new Promise((r) => setTimeout(r, ms)));
-  const dataDir = defaultDataDir(env);
-  const socket = readSocketPointer(dataDir) ?? agentPaths(dataDir).socketPath;
+  const socket = resolveSocketPath(env);
 
   if (await isAgentResponsive(env)) {
     const existingPid = readDaemonPid(env);
@@ -95,26 +95,19 @@ export async function startHeadlessDaemon(opts: {
     await sleep(250);
     if (await isAgentResponsive(env)) {
       const pid = readDaemonPid(env) ?? child.pid ?? null;
-      return { started: true, alreadyRunning: false, pid, socketPath: readSocketPointer(dataDir) ?? agentPaths(dataDir).socketPath };
+      return { started: true, alreadyRunning: false, pid, socketPath: resolveSocketPath(env) };
     }
   }
   throw new FlintError("network", "Timed out waiting for headless Flint daemon to start.");
 }
 
 export async function daemonStatus(ctx: Ctx): Promise<void> {
-  const dataDir = defaultDataDir(ctx.env);
-  const socketPath = readSocketPointer(dataDir) ?? agentPaths(dataDir).socketPath;
+  const socketPath = resolveSocketPath(ctx.env);
   const pid = readDaemonPid(ctx.env);
   const pidAlive = pid !== null && isProcessAlive(pid);
+  if (pid !== null && !pidAlive) rmSync(daemonPidPath(ctx.env), { force: true });
 
-  let running = false;
-  try {
-    await ctx.client.getSyncStatus();
-    running = true;
-  } catch (e) {
-    if (!(e instanceof AppNotRunningError)) throw e;
-  }
-
+  const running = await isAgentResponsive(ctx.env);
   const mode = !running ? "stopped" : pidAlive ? "headless" : "gui";
   emit(ctx, { running, mode, pid: pidAlive ? pid : null, socketPath }, (r) => {
     if (!r.running) return "Flint is stopped.";

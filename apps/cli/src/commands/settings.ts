@@ -2,10 +2,20 @@ import type { DeepPartial, Settings } from "@flint/core/types";
 import { FlintError } from "@flint/core/types";
 import { emit, type Ctx } from "../ctx";
 
+const BLOCKED_SEGMENTS = new Set(["__proto__", "constructor", "prototype"]);
+
+function splitPath(path: string): string[] {
+  const parts = path.split(".").map((p) => p.trim()).filter(Boolean);
+  if (parts.length === 0 || parts.some((p) => BLOCKED_SEGMENTS.has(p))) {
+    throw new FlintError("invalid", `Invalid setting key "${path}".`);
+  }
+  return parts;
+}
+
 function getByPath(obj: unknown, path: string): unknown {
   let cur: unknown = obj;
-  for (const part of path.split(".")) {
-    if (cur === null || typeof cur !== "object" || !(part in (cur as Record<string, unknown>))) {
+  for (const part of splitPath(path)) {
+    if (cur === null || typeof cur !== "object" || !Object.hasOwn(cur, part)) {
       throw new FlintError("not_found", `Unknown setting "${path}".`);
     }
     cur = (cur as Record<string, unknown>)[part];
@@ -25,19 +35,25 @@ function parseSettingValue(raw: string): unknown {
 }
 
 function buildPatch(path: string, value: unknown): DeepPartial<Omit<Settings, "google" | "agents">> {
-  const parts = path.split(".").map((p) => p.trim()).filter(Boolean);
+  const parts = splitPath(path);
   if (parts.length < 2) {
     throw new FlintError("invalid", `Use a dotted setting key like sync.pollIntervalMinutes or appearance.theme (got "${path}").`);
   }
-  const root: Record<string, unknown> = {};
+  if (parts[0] === "google") {
+    throw new FlintError("permission", "Google OAuth settings can only be changed in the Flint app.");
+  }
+  if (parts[0] === "agents") {
+    throw new FlintError("permission", "Agent permission settings can only be changed in the Flint app.");
+  }
+  const root: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
   let cur = root;
   for (let i = 0; i < parts.length - 1; i++) {
-    const next: Record<string, unknown> = {};
+    const next: Record<string, unknown> = Object.create(null) as Record<string, unknown>;
     cur[parts[i]!] = next;
     cur = next;
   }
   cur[parts[parts.length - 1]!] = value;
-  return root as DeepPartial<Omit<Settings, "google" | "agents">>;
+  return JSON.parse(JSON.stringify(root)) as DeepPartial<Omit<Settings, "google" | "agents">>;
 }
 
 function flatten(obj: Record<string, unknown>, prefix = ""): [string, unknown][] {
@@ -66,6 +82,9 @@ export async function settingsGet(ctx: Ctx, key?: string): Promise<void> {
 export async function settingsSet(ctx: Ctx, key: string, rawValue: string): Promise<void> {
   const parsed = parseSettingValue(rawValue);
   const patch = buildPatch(key, parsed);
+  // Validate the target key exists before issuing a write so typos never emit a spurious settings event.
+  const current = await ctx.client.getCliSettings();
+  getByPath(current, key);
   const updated = await ctx.client.updateCliSettings(patch);
   const nextVal = getByPath(updated, key);
   emit(ctx, { key, value: nextVal }, (r) => `Updated ${r.key} = ${JSON.stringify(r.value)}`);

@@ -21,7 +21,7 @@ import { ListFooter } from "./ListFooter";
 import { useBundleTriage } from "./ListHeader";
 import { ThreadRow, rowDomId } from "./ThreadRow";
 import { blockSender } from "./blockSender";
-import { deleteDraftRow, openDraftRow, openMovePicker, openSnooze, replyTo, selectAll } from "./mailCommands";
+import { deleteDraftRow, openDeleteForever, openDraftRow, openMovePicker, openSnooze, replyTo, selectAll } from "./mailCommands";
 import { rowMenuItems } from "./rowMenu";
 import { activeLabelIndex, rowOffsets } from "./stickyLabel";
 import { useToast } from "../../ui/Toast";
@@ -216,7 +216,11 @@ export function ThreadList() {
   const onTriage = useCallback((b: Bundle, kind: "read" | "archive") => void triage(b.category, kind), [triage]);
   const onPin = useCallback((i: ThreadListItem) => void run({ type: "pin", pinned: !i.pinned }, [i.id]), [run]);
   const onTrash = useCallback(
-    (i: ThreadListItem) => (i.draft?.draftId != null ? void deleteDraftRow(i.draft.draftId, toast.show) : void run({ type: "trash" }, [i.id])),
+    (i: ThreadListItem) => {
+      if (i.draft?.draftId != null) { void deleteDraftRow(i.draft.draftId, toast.show); return; }
+      if (navStore.getState().view === "trash") { openDeleteForever([i.id]); return; }
+      void run({ type: "trash" }, [i.id]);
+    },
     [run, toast.show],
   );
   const menuHandlers = useMemo(
@@ -224,11 +228,15 @@ export function ThreadList() {
       run: (a: Parameters<typeof run>[0], ids: number[]) => void run(a, ids),
       snooze: openSnooze,
       move: openMovePicker,
+      deleteForever: openDeleteForever,
       openDraft: (i: ThreadListItem) => void openDraftRow(i, toast.show),
       deleteDraft: onTrash,
       reply: (i: ThreadListItem, m: "reply" | "replyAll" | "forward") => replyTo(i.id, m),
       block: (i: ThreadListItem) => {
-        const sender = i.participants.find((p) => p.name.toLowerCase() !== "me");
+        const sender = i.participants.find((p) => {
+          const n = p.name.trim().toLowerCase();
+          return n !== "me" && n !== "我";
+        });
         if (sender) void blockSender(flint, toast, sender.address);
       },
     }),

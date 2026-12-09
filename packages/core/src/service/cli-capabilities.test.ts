@@ -28,7 +28,7 @@ function makeFixture() {
     optimistic: { run: vi.fn() },
     scheduler: { poke: vi.fn() },
     syncs: {
-      get: (id: string) => id === s.account.id ? { actions: { deleteForever: serverDeleteForever } } : undefined,
+      get: () => ({ actions: { deleteForever: serverDeleteForever } }),
       syncAccount: vi.fn(),
       refreshSchedules: vi.fn(),
       restartAuthErrors: vi.fn(async () => undefined),
@@ -79,21 +79,31 @@ describe("CLI core capabilities: deleteForever, emptyTrash, cliSettings", () => 
     expect(f.events).toContainEqual({ type: "mail_changed", accountId: f.s.account.id, threadIds: [threadId] });
   });
 
-  it("emptyTrash only deletes threads in Trash and leaves Inbox untouched", async () => {
+  it("emptyTrash only deletes messages in Trash, preserves Inbox siblings in the same thread, and includes non-unified accounts", async () => {
     const f = makeFixture();
     cleanups.push(f.cleanup);
 
-    f.store.ingestMessages(f.s.account.id, f.s.inbox.id, [
-      msg({ uid: 1, messageId: "keep@x", subject: "Keep", date: T0 }),
-    ]);
+    // Mixed thread: message 1 in Inbox, message 2 (reply in same thread) in Trash
+    const m1 = f.store.ingestMessages(f.s.account.id, f.s.inbox.id, [
+      msg({ uid: 1, messageId: "keep@x", subject: "Shared thread", date: T0 }),
+    ])[0]!;
     f.store.ingestMessages(f.s.account.id, f.s.trash.id, [
-      msg({ uid: 2, messageId: "gone@x", subject: "Trash item", date: T0 + 1000 }),
+      msg({ uid: 2, messageId: "gone@x", references: ["keep@x"], subject: "Re: Shared thread", date: T0 + 1000 }),
     ]);
 
-    const res = await f.actions.emptyTrash(f.s.account.id);
-    expect(res).toEqual({ deleted: 1 });
-    expect(f.store.listThreads({ view: "trash" }).items).toHaveLength(0);
-    expect(f.store.listThreads({ view: "inbox" }).items).toHaveLength(1);
+    // Second account hidden from unified inbox, with a message in Trash
+    const s2 = seedImap(f.store, "hidden@example.com");
+    f.store.updateAccount(s2.account.id, { showInUnified: false });
+    f.store.ingestMessages(s2.account.id, s2.trash.id, [
+      msg({ uid: 10, messageId: "hidden-trash@x", subject: "Hidden trash", date: T0 + 2000 }),
+    ]);
+
+    const res = await f.actions.emptyTrash();
+    expect(res).toEqual({ deleted: 2 });
+    // Trash is empty across both accounts, while Inbox sibling in the mixed thread survived!
+    expect(f.store.getTrashMessageLocations()).toHaveLength(0);
+    expect(f.store.listThreads({ view: "inbox", accountId: f.s.account.id }).items).toHaveLength(1);
+    expect(f.store.getThreadRows(m1.threadId)?.messages.map((m) => m.uid)).toEqual([1]);
   });
 
   it("getCliSettings strips google secrets and updateCliSettings blocks agents/google patches", async () => {
