@@ -111,6 +111,8 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     case "setPinned": return `${params[1] === false ? "Unpinned" : "Pinned"} ${threads(n)}`;
     case "archive": return `Archived ${threads(n)}`;
     case "trash": return `Moved ${threads(n)} to trash`;
+    case "deleteForever": return `Permanently deleted ${threads(n)}`;
+    case "emptyTrash": return p0 ? `Emptied trash for ${clip(String(p0))}` : "Emptied trash";
     case "markSpam": return params[1] === false ? `Marked ${threads(n)} as not spam` : `Marked ${threads(n)} as spam`;
     case "moveToFolder": return `Moved ${threads(n)} to a folder`;
     case "moveToInbox": return `Moved ${threads(n)} to the inbox`;
@@ -149,8 +151,16 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     case "listScheduled": return "Listed queued mail";
     case "applyRules": return "Applied rules";
     case "listRules": return "Listed rules";
+    case "saveRule": return `Saved rule${isObj(p0) && str(p0.name) ? ` "${clip(str(p0.name)!)}"` : ""}`;
+    case "deleteRule": return `Deleted rule ${String(p0)}`;
     case "listSignatures": return "Listed signatures";
+    case "saveSignature": return `Saved signature${isObj(p0) && str(p0.name) ? ` "${clip(str(p0.name)!)}"` : ""}`;
+    case "deleteSignature": return `Deleted signature ${String(p0)}`;
     case "listTemplates": return "Listed templates";
+    case "saveTemplate": return `Saved template${isObj(p0) && str(p0.name) ? ` "${clip(str(p0.name)!)}"` : ""}`;
+    case "deleteTemplate": return `Deleted template ${String(p0)}`;
+    case "getCliSettings": return "Read settings";
+    case "updateCliSettings": return "Updated settings";
     case "listTracked": return "Listed read receipts";
     case "getReceipt": return `Read receipt ${String(p0)}`;
     case "refreshReceipts": return "Refreshed read receipts";

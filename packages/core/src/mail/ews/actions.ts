@@ -53,6 +53,10 @@ export class EwsServerActions {
     return this.#moveToRole(targets, "trash", "trash");
   }
 
+  async deleteForever(locs: MessageLocation[]): Promise<ActionReport> {
+    return this.#withIds(locs, "deleteForever", (c, ids) => c.deleteItems(ids, true));
+  }
+
   async spam(locs: MessageLocation[]): Promise<ActionReport> {
     const targets = locs.filter((l) => l.folderRole !== "spam");
     if (targets.length === 0) return { ok: true, errors: [], failedMessageIds: [] };

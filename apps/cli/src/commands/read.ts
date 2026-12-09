@@ -9,14 +9,14 @@ import { formatFull, formatShort } from "../time";
 const VIEWS = ["inbox", "pinned", "sent", "drafts", "archive", "trash", "spam", "snoozed", "blocked"] as const;
 const CATEGORIES: Category[] = ["people", "notifications", "newsletters"];
 
-export type ListOpts = { view?: string; account?: string; unread?: boolean; focused?: boolean; category?: string; limit?: string };
+export type ListOpts = { view?: string; account?: string; unread?: boolean; focused?: boolean; category?: string; limit?: string; cursor?: string };
 
 function who(t: ThreadListItem): string {
   const names = [...new Set(t.participants.map((p) => p.name || p.address))];
   return names.slice(-2).join(", ");
 }
 
-export function threadTable(ctx: Ctx, items: ThreadListItem[]): string {
+export function threadTable(ctx: Ctx, items: ThreadListItem[], nextCursor?: string | null): string {
   if (items.length === 0) return "No threads.";
   const rows = items.map((t) => [
     String(t.id),
@@ -25,9 +25,10 @@ export function threadTable(ctx: Ctx, items: ThreadListItem[]): string {
     who(t),
     t.messageCount > 1 ? `${t.subject} (${t.messageCount})` : t.subject,
   ]);
-  return renderTable(["ID", "", "DATE", "FROM", "SUBJECT"], rows, {
+  const table = renderTable(["ID", "", "DATE", "FROM", "SUBJECT"], rows, {
     width: ctx.width, style: ctx.style, bold: (i) => (items[i]?.unreadCount ?? 0) > 0,
   });
+  return nextCursor ? `${table}\n${ctx.style.dim(`More results: --cursor ${nextCursor}`)}` : table;
 }
 
 export async function list(ctx: Ctx, opts: ListOpts): Promise<void> {
@@ -41,9 +42,26 @@ export async function list(ctx: Ctx, opts: ListOpts): Promise<void> {
     focused: opts.focused || undefined,
     category: opts.category as Category | undefined,
     limit: parseLimit(opts.limit, 25),
+    cursor: opts.cursor || undefined,
   };
   const page = await ctx.client.listThreads(query);
-  emit(ctx, page, (p) => threadTable(ctx, p.items));
+  emit(ctx, page, (p) => threadTable(ctx, p.items, p.nextCursor));
+}
+
+export async function loadOlder(ctx: Ctx, opts: { view?: string; account?: string; category?: string }): Promise<void> {
+  const view = opts.view ?? "inbox";
+  if (!(VIEWS as readonly string[]).includes(view)) throw new FlintError("invalid", `Unknown view "${view}". Use ${VIEWS.join(", ")}.`);
+  if (opts.category && !CATEGORIES.includes(opts.category as Category)) throw new FlintError("invalid", `Unknown category "${opts.category}". Use ${CATEGORIES.join(", ")}.`);
+  const query: ThreadQuery = {
+    view: view as ThreadQuery["view"],
+    accountId: await resolveAccountId(ctx, opts.account),
+    category: opts.category as Category | undefined,
+  };
+  const res = await ctx.client.loadOlder(query);
+  emit(ctx, res, (r) => {
+    const tail = r.hasMore ? " Older mail is still available on the server." : " Reached the beginning of server history.";
+    return `Loaded ${plural(r.loaded, "older message")}.${tail}`;
+  });
 }
 
 const OPERATORS = "from:, to:, cc:, subject:, in:, account:, has:attachment, is:unread|read|pinned|snoozed, before:YYYY-MM-DD, after:YYYY-MM-DD";
@@ -55,7 +73,7 @@ export function unrecognizedOperators(query: string): string[] {
     .map((t) => `${t.negated ? "-" : ""}${t.text}`);
 }
 
-export async function search(ctx: Ctx, query: string, opts: { account?: string; limit?: string; server?: boolean }): Promise<void> {
+export async function search(ctx: Ctx, query: string, opts: { account?: string; limit?: string; server?: boolean; cursor?: string }): Promise<void> {
   if (!query.trim()) throw new FlintError("invalid", `Give a search query. Supported: ${OPERATORS}.`);
   const unknown = unrecognizedOperators(query);
   if (unknown.length) ctx.warn(`Warning: not a search operator, treated as plain text: ${unknown.join(", ")}. Supported: ${OPERATORS}.`);
@@ -64,8 +82,14 @@ export async function search(ctx: Ctx, query: string, opts: { account?: string; 
     const found = await ctx.client.searchServer(query, accountId);
     if (found.added > 0) ctx.warn(`Fetched ${plural(found.added, "older message")} from the mail server.`);
   }
-  const page = await ctx.client.listThreads({ view: "search", search: query, accountId, limit: parseLimit(opts.limit, 25) });
-  emit(ctx, page, (p) => threadTable(ctx, p.items));
+  const page = await ctx.client.listThreads({
+    view: "search",
+    search: query,
+    accountId,
+    limit: parseLimit(opts.limit, 25),
+    cursor: opts.cursor || undefined,
+  });
+  emit(ctx, page, (p) => threadTable(ctx, p.items, p.nextCursor));
 }
 
 export async function read(ctx: Ctx, idRaw: string, opts: { raw?: boolean }): Promise<void> {

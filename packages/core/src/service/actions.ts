@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { FlintApi } from "../api";
+import { FlintError, type AccountId, type ThreadId } from "../types";
 import { inverseFlagged, inverseMove, inverseSeen } from "./actionOps";
 import { blockedApi } from "./blocked";
 import { categoriesApi } from "./categories";
@@ -8,7 +9,7 @@ import { ensureRoleFolders } from "./roleFolders";
 import { unsubscribe } from "./unsubscribe";
 
 export type ActionsApi = Pick<FlintApi,
-  "markRead" | "setPinned" | "archive" | "trash" | "markSpam" | "moveToFolder" | "moveToInbox" | "snooze" | "unsnooze" |
+  "markRead" | "setPinned" | "archive" | "trash" | "deleteForever" | "emptyTrash" | "markSpam" | "moveToFolder" | "moveToInbox" | "snooze" | "unsnooze" |
   "setMuted" | "setCategory" | "undo" | "unsubscribe" | "blockSender" | "unblockSender" | "listBlocked">;
 
 const threadIds = z.array(z.number().int().positive()).max(5000);
@@ -18,6 +19,41 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
   const run = ctx.optimistic.run;
   const move = inverseMove(store);
   const categories = categoriesApi(ctx);
+
+  async function purgeThreads(ids: ThreadId[]): Promise<{ deleted: number }> {
+    const t = threadIds.parse(ids);
+    if (t.length === 0) return { deleted: 0 };
+    const locs = store.getThreadMessageLocations(t);
+    if (locs.length === 0) return { deleted: 0 };
+
+    const byAccount = new Map<AccountId, typeof locs>();
+    for (const loc of locs) {
+      byAccount.set(loc.accountId, [...(byAccount.get(loc.accountId) ?? []), loc]);
+    }
+
+    const failedIds = new Set<number>();
+    const errors: string[] = [];
+    for (const [accountId, group] of byAccount) {
+      const report = await ctx.syncs.get(accountId).actions.deleteForever(group);
+      for (const id of report.failedMessageIds) failedIds.add(id);
+      for (const err of report.errors) errors.push(err.message);
+    }
+
+    const succeeded = locs.filter((l) => !failedIds.has(l.messageRowId));
+    if (succeeded.length > 0) {
+      const touched = store.purgeMessages(succeeded.map((l) => l.messageRowId));
+      const touchedAccounts = new Set(succeeded.map((l) => l.accountId));
+      for (const accountId of touchedAccounts) {
+        ctx.emit({ type: "mail_changed", accountId, threadIds: touched });
+      }
+    }
+
+    if (failedIds.size > 0) {
+      const first = errors[0] ?? "Could not permanently delete all messages on the server.";
+      throw new FlintError("network", `${first}${succeeded.length > 0 ? ` (${succeeded.length} deleted, ${failedIds.size} failed)` : ""}`);
+    }
+    return { deleted: succeeded.length };
+  }
 
   return {
     async markRead(ids, read) {
@@ -39,6 +75,24 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
       const t = threadIds.parse(ids);
       ensureRoleFolders(ctx, t, "trash");
       return run({ label: "移至已删除", local: () => store.moveThreads(t, { kind: "trash" }), server: (a, l) => a.trash(l), op: { kind: "trash" }, inverse: move });
+    },
+
+    async deleteForever(ids) {
+      return purgeThreads(ids);
+    },
+
+    async emptyTrash(accountId) {
+      if (accountId !== undefined && !store.getAccount(accountId)) {
+        throw new FlintError("not_found", "That account no longer exists.");
+      }
+      const ids: ThreadId[] = [];
+      for (let cursor: string | undefined; ;) {
+        const page = store.listThreads({ view: "trash", accountId, limit: 200, ...(cursor ? { cursor } : {}) }, ctx.now());
+        ids.push(...page.items.map((x) => x.id));
+        if (!page.nextCursor) break;
+        cursor = page.nextCursor;
+      }
+      return purgeThreads(ids);
     },
 
     async markSpam(ids, spam) {

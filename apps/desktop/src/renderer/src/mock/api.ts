@@ -312,6 +312,27 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     async setPinned(ids, pinned) { return mutate(ids, (t) => ({ ...t, pinned })); },
     async archive(ids) { return setLocation(ids, "archive"); },
     async trash(ids) { return setLocation(ids, "trash"); },
+    async deleteForever(ids) {
+      await delay();
+      const set = new Set(ids);
+      let deleted = 0;
+      state.threads = state.threads.filter((t) => {
+        if (!set.has(t.id)) return true;
+        deleted += t.messages.length;
+        return false;
+      });
+      return { deleted };
+    },
+    async emptyTrash(accountId) {
+      await delay();
+      let deleted = 0;
+      state.threads = state.threads.filter((t) => {
+        if (t.location !== "trash" || (accountId && t.accountId !== accountId)) return true;
+        deleted += t.messages.length;
+        return false;
+      });
+      return { deleted };
+    },
     async markSpam(ids, spam) { return setLocation(ids, spam ? "spam" : "inbox"); },
     async moveToFolder(ids, folderId) {
       const folder = state.folders.find((f) => f.id === folderId);
@@ -459,6 +480,16 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       state.settings = deepMerge(state.settings, patch);
       emit({ type: "settings", settings: state.settings });
       return state.settings;
+    },
+    async getCliSettings() {
+      const { google: _omit, ...safe } = state.settings;
+      return safe;
+    },
+    async updateCliSettings(patch) {
+      state.settings = deepMerge(state.settings, patch);
+      emit({ type: "settings", settings: state.settings });
+      const { google: _omit, ...safe } = state.settings;
+      return safe;
     },
 
     subscribe(listener) {

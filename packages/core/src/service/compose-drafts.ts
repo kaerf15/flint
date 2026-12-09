@@ -301,8 +301,8 @@ function draftsInner(ctx: ServiceContext, serverDrafts: ServerDrafts): DraftsApi
     },
 
     async addAttachment(draftId, filePath) {
-      if (ctx.caller()) throw new FlintError("permission", "Agents can't attach files from this computer.");
       const draft = store.requireDraft(parse(z.number().int().positive(), draftId));
+      assertAgentMayChange(draft);
       const path = parse(z.string().min(1).max(4096), filePath);
       const att = await copyIntoDraft(draftDir(ctx.platform.dataDir, draft.id), path, draft.attachments);
       const updated = store.updateDraft(draft.id, { attachments: [...draft.attachments, att] }, ctx.now());

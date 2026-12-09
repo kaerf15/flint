@@ -1,4 +1,4 @@
-import { existsSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,6 +31,8 @@ app.setPath("userData", process.env.FLINT_DATA_DIR?.trim() || join(app.getPath("
 registerAppScheme();
 
 const isDev = !app.isPackaged;
+const isHeadless = process.argv.includes("--headless") || process.env.FLINT_HEADLESS === "1";
+if (isHeadless && isMac) app.dock?.hide();
 // Packaged builds never honor environment overrides for the renderer URL or the mock service.
 const devUrl = isDev ? process.env.ELECTRON_RENDERER_URL : undefined;
 const appUrl = devUrl ?? APP_URL;
@@ -260,9 +262,16 @@ async function main(): Promise<void> {
   forwardEvents(service, () => mainWindow);
   badge.request();
 
-  openWindow(dataDir);
-  const initialMailto = process.argv.find((a) => a.toLowerCase().startsWith("mailto:"));
-  if (initialMailto) composeTo(initialMailto);
+  const daemonPidFile = join(dataDir, "daemon.pid");
+  if (isHeadless) {
+    try { writeFileSync(daemonPidFile, `${process.pid}\n`, { mode: 0o600 }); } catch { /* ignore */ }
+    log.info("started in headless daemon mode", { pid: process.pid });
+  } else {
+    rmSync(daemonPidFile, { force: true });
+    openWindow(dataDir);
+    const initialMailto = process.argv.find((a) => a.toLowerCase().startsWith("mailto:"));
+    if (initialMailto) composeTo(initialMailto);
+  }
   updates?.start();
   // Connections die while the Mac sleeps or when the user toggles/switches VPN or network interfaces;
   // coalesce wake and OS route/proxy change events into a single clean reconnect on the current route.
@@ -276,6 +285,7 @@ async function main(): Promise<void> {
     updates?.check(false);
   });
   app.on("activate", () => {
+    if (isMac) void app.dock?.show();
     ensureWindow();
   });
 }
@@ -283,20 +293,35 @@ async function main(): Promise<void> {
 if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
+  const cleanDaemonPid = (): void => {
+    if (isHeadless && activeDataDir) rmSync(join(activeDataDir, "daemon.pid"), { force: true });
+  };
+  if (isHeadless) {
+    const shutdown = (): void => { app.quit(); };
+    process.on("SIGTERM", shutdown);
+    process.on("SIGINT", shutdown);
+  }
   app.on("second-instance", (_e, argv) => {
+    if (argv.includes("--headless")) return;
+    if (isMac) void app.dock?.show();
+    if (activeDataDir) rmSync(join(activeDataDir, "daemon.pid"), { force: true });
     ensureWindow();
     const mailto = argv.find((a) => a.toLowerCase().startsWith("mailto:"));
     if (mailto) composeTo(mailto);
   });
   app.on("open-url", (event, url) => {
     event.preventDefault();
+    if (isMac) void app.dock?.show();
     composeTo(url);
   });
   app.on("window-all-closed", () => {
-    if (!isMac) app.quit();
+    if (!isMac && !isHeadless) app.quit();
   });
   app.on("before-quit", (event) => {
-    if (quitReady || !service) return;
+    if (quitReady || !service) {
+      cleanDaemonPid();
+      return;
+    }
     event.preventDefault();
     if (quitting) return;
     quitting = true;
@@ -307,12 +332,15 @@ if (!app.requestSingleInstanceLock()) {
       .then(() => running.stop())
       .catch((err: unknown) => logger("main").error("service stop failed", { message: String(err) }))
       .finally(() => {
+        cleanDaemonPid();
         quitReady = true;
         app.quit();
       });
   });
   void app.whenReady().then(main).catch((err: unknown) => {
-    dialog.showErrorBox("Flint 无法启动", err instanceof Error ? err.message : String(err));
+    cleanDaemonPid();
+    if (!isHeadless) dialog.showErrorBox("Flint 无法启动", err instanceof Error ? err.message : String(err));
+    else process.stderr.write(`Flint failed to start: ${err instanceof Error ? err.message : String(err)}\n`);
     app.exit(1);
   });
 }

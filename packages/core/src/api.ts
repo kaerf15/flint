@@ -67,6 +67,10 @@ export interface FlintApi {
   setPinned(threadIds: ThreadId[], pinned: boolean): Promise<{ undoToken: string }>;
   archive(threadIds: ThreadId[]): Promise<{ undoToken: string }>;
   trash(threadIds: ThreadId[]): Promise<{ undoToken: string }>;
+  /** Permanently deletes threads on the server (IMAP EXPUNGE / EWS HardDelete) and locally. Not undoable. */
+  deleteForever(threadIds: ThreadId[]): Promise<{ deleted: number }>;
+  /** Permanently empties the Trash folder for one or all accounts. Not undoable. */
+  emptyTrash(accountId?: AccountId): Promise<{ deleted: number }>;
   markSpam(threadIds: ThreadId[], spam: boolean): Promise<{ undoToken: string }>;
   moveToFolder(threadIds: ThreadId[], folderId: FolderId): Promise<{ undoToken: string }>;
   moveToInbox(threadIds: ThreadId[]): Promise<{ undoToken: string }>;
@@ -172,6 +176,10 @@ export interface FlintApi {
   // Settings
   getSettings(): Promise<Settings>;
   updateSettings(patch: DeepPartial<Settings>): Promise<Settings>;
+  /** Safe settings view for CLI / agents (omits Google OAuth credentials). */
+  getCliSettings(): Promise<Omit<Settings, "google">>;
+  /** Safe settings update for CLI / agents (rejects google and agents sections). */
+  updateCliSettings(patch: DeepPartial<Omit<Settings, "google" | "agents">>): Promise<Omit<Settings, "google">>;
 
   /** Shows a notification with the current notification settings so the user can try them. */
   sendTestNotification(): Promise<void>;
@@ -195,23 +203,23 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "acc
   getSidebar: "read", listThreads: "read", loadOlder: "read", searchServer: "read", getThread: "read", getMessage: "read",
   allowRemoteImages: "modify", listFolders: "read", createFolder: "modify", saveAttachment: "read", openAttachment: "admin", exportMessage: "read",
   suggestContacts: "read", listContacts: "read", saveContact: "modify", deleteContact: "modify",
-  markRead: "modify", setPinned: "modify", archive: "modify", trash: "modify", markSpam: "modify",
-  moveToFolder: "modify", moveToInbox: "modify", snooze: "modify", unsnooze: "modify", setMuted: "modify", setCategory: "modify", undo: "modify",
+  markRead: "modify", setPinned: "modify", archive: "modify", trash: "modify", deleteForever: "modify", emptyTrash: "modify",
+  markSpam: "modify", moveToFolder: "modify", moveToInbox: "modify", snooze: "modify", unsnooze: "modify", setMuted: "modify", setCategory: "modify", undo: "modify",
   unsubscribe: "send",
   blockSender: "modify", unblockSender: "modify", listBlocked: "read",
   createDraft: "modify", getDraft: "read", updateDraft: "modify", deleteDraft: "modify", listDrafts: "read", openServerDraft: "modify",
   addAttachment: "modify", removeAttachment: "modify",
   sendDraft: "send", cancelSend: "modify", listScheduled: "read", approveSend: "admin",
-  listSignatures: "read", saveSignature: "admin", deleteSignature: "admin",
-  listTemplates: "read", saveTemplate: "admin", deleteTemplate: "admin",
-  listRules: "read", saveRule: "admin", deleteRule: "admin", applyRules: "modify",
+  listSignatures: "read", saveSignature: "modify", deleteSignature: "modify",
+  listTemplates: "read", saveTemplate: "modify", deleteTemplate: "modify",
+  listRules: "read", saveRule: "modify", deleteRule: "modify", applyRules: "modify",
   listTracked: "read", getReceipt: "read", refreshReceipts: "read", stopTracking: "modify",
   listAgentActivity: "read", agentInfo: "admin", installCli: "admin",
   agentSkillStatus: "admin", installAgentSkill: "admin", removeAgentSkill: "admin",
   recentCodes: "admin", markCodeUsed: "admin",
   getInvite: "read", rsvp: "send", inviteConflicts: "read", connectGoogleCalendar: "admin", listInvites: "read",
   listCalendarAccounts: "admin", addGoogleCalendarAccount: "admin", addCalDavAccount: "admin", updateCalendarAccount: "admin", removeCalendarAccount: "admin",
-  getSettings: "admin", updateSettings: "admin", sendTestNotification: "admin",
+  getSettings: "admin", updateSettings: "admin", getCliSettings: "read", updateCliSettings: "accounts", sendTestNotification: "admin",
 };
 
 export const FLINT_METHODS = Object.keys(METHOD_TIERS) as FlintMethod[];

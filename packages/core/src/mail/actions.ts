@@ -37,7 +37,7 @@ const staysPut = (l: MessageLocation): boolean => l.folderRole === "sent" || l.f
 
 export type ServerActionsLike = Pick<
   ServerActions,
-  "setSeen" | "setFlagged" | "setAnswered" | "archive" | "trash" | "spam" | "unspam" | "moveToInbox" | "moveToFolder"
+  "setSeen" | "setFlagged" | "setAnswered" | "archive" | "trash" | "deleteForever" | "spam" | "unspam" | "moveToInbox" | "moveToFolder"
 >;
 
 /**
@@ -76,6 +76,43 @@ export class ServerActions {
 
   async trash(locs: MessageLocation[]): Promise<ActionReport> {
     return this.#toRole(locs.filter((l) => l.folderRole !== "trash"), "trash");
+  }
+
+  /**
+   * Permanently expunges messages from the server. Generic IMAP expunges directly in each source folder;
+   * Gmail expunges directly in Trash/Spam and moves other mail to Trash first before expunging.
+   */
+  async deleteForever(locs: MessageLocation[]): Promise<ActionReport> {
+    const errors: ActionError[] = [];
+    const gmailDirect = locs.filter((l) => isGmail(l) && inTrashOrSpam(l));
+    const gmailOther = locs.filter((l) => isGmail(l) && !inTrashOrSpam(l));
+    const generic = locs.filter((l) => !isGmail(l));
+
+    await this.#each(groupByFolder([...gmailDirect, ...generic]), "deleteForever", errors, (c, g) =>
+      c.messageDelete(uidSet(g), { uid: true }));
+
+    if (gmailOther.length) {
+      const target = this.#roleTarget(gmailOther[0]!.accountId, "trash", errors, gmailOther, "deleteForever");
+      if (target) {
+        for (const g of groupByFolder(gmailOther)) {
+          if (g.locs.some((l) => l.accountId !== this.accountId)) {
+            pushAll(errors, g.locs, "deleteForever", "That message belongs to another account.");
+            continue;
+          }
+          try {
+            const res = await this.runner.run((c) => withMailbox(c, g.path, () => moveCreating(c, uidSet(g), target.path)));
+            const movedUids = res?.uidMap ? [...res.uidMap.values()] : [];
+            if (movedUids.length === 0) throw new Error("Gmail moved the message to Trash but did not report its new UID.");
+            await this.runner.run((c) => withMailbox(c, target.path, () => c.messageDelete(movedUids.join(","), { uid: true })));
+          } catch (error) {
+            const message = (error as Error).message || "The server refused to delete the message permanently.";
+            log.warn("gmail permanent delete failed", { folder: g.path, reason: message });
+            pushAll(errors, g.locs, "deleteForever", message);
+          }
+        }
+      }
+    }
+    return report(errors);
   }
 
   async spam(locs: MessageLocation[]): Promise<ActionReport> {

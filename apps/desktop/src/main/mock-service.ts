@@ -91,6 +91,8 @@ export function createMockService(dataDir: string): FlintService {
     async setPinned() { return undo; },
     async archive() { return undo; },
     async trash() { return undo; },
+    async deleteForever() { return { deleted: 0 }; },
+    async emptyTrash() { return { deleted: 0 }; },
     async markSpam() { return undo; },
     async moveToFolder() { return undo; },
     async moveToInbox() { return undo; },
@@ -164,6 +166,16 @@ export function createMockService(dataDir: string): FlintService {
       settings = mergeDeep(settings, patch);
       emit({ type: "settings", settings });
       return settings;
+    },
+    async getCliSettings() {
+      const { google: _omit, ...safe } = settings;
+      return safe;
+    },
+    async updateCliSettings(patch) {
+      settings = mergeDeep(settings, patch);
+      emit({ type: "settings", settings });
+      const { google: _omit, ...safe } = settings;
+      return safe;
     },
   };
 }

@@ -3,9 +3,9 @@ import { FlintError, type FolderId, type MailboxRole, type MessageRowId, type Th
 import type { AccountsRepo } from "./accounts";
 import type { FoldersRepo } from "./folders";
 import type { MessagesRepo } from "./messages";
-import { recomputeThreads } from "./rollup";
+import { deleteMessages, recomputeThreads } from "./rollup";
 import { bool, chunks, Sql } from "./sql";
-import type { ActionResult, MoveTarget, ThreadSnapshot } from "./types";
+import type { ActionResult, MessageLocation, MoveTarget, ThreadSnapshot } from "./types";
 
 type MsgState = { id: number; thread_id: number; account_id: string; seen: number; flagged: number; draft: number; folder_id: number; uid: number; answered: number; category: string | null; category_source: string | null };
 
@@ -191,6 +191,26 @@ export class ThreadActionsRepo {
       }
       this.q.run("INSERT OR IGNORE INTO message_folders (message_id, folder_id) VALUES (?,?)", messageRowId, folderId);
     });
+  }
+
+  /** Returns non-draft message locations belonging to these threads (for permanent server deletion). */
+  getThreadMessageLocations(threadIds: ThreadId[]): MessageLocation[] {
+    const ids = [...new Set(threadIds)];
+    const msgIds: MessageRowId[] = [];
+    for (const part of chunks(ids)) {
+      const rows = this.q.all<{ id: number }>(
+        `SELECT id FROM messages WHERE draft = 0 AND thread_id IN (${Sql.marks(part.length)}) ORDER BY id`,
+        ...part,
+      );
+      msgIds.push(...rows.map((r) => r.id));
+    }
+    return this.messages.getMessageLocations(msgIds);
+  }
+
+  /** Permanently deletes messages from SQLite, FTS index, and prunes any threads left empty. */
+  purgeMessages(messageIds: MessageRowId[]): ThreadId[] {
+    if (messageIds.length === 0) return [];
+    return tx(this.q.db, () => deleteMessages(this.q, messageIds));
   }
 
   // ---- internals

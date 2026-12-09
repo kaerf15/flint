@@ -1,5 +1,5 @@
 import { FlintError } from "@flint/core/types";
-import { emit, parseId, parseIds, plural, type CliClient, type Ctx } from "../ctx";
+import { emit, parseId, parseIds, plural, resolveAccountId, type CliClient, type Ctx } from "../ctx";
 import { formatFull, parseFuture } from "../time";
 
 type Verb = { past: string; run(c: CliClient, ids: number[]): Promise<{ undoToken: string }> };
@@ -62,4 +62,24 @@ export async function categorize(ctx: Ctx, idRaw: string, categoryRaw: string, o
   const r = await ctx.client.setCategory([id], category, opts.sender ? { sender: true } : undefined);
   const tail = opts.sender ? " Mail from the same sender goes there from now on." : "";
   emit(ctx, { ...r, threadIds: [id], category }, () => withUndo(`Moved thread ${id} to ${category}.${tail}`, r.undoToken));
+}
+
+export async function deleteForever(ctx: Ctx, idsRaw: string[], opts: { yes?: boolean }): Promise<void> {
+  const ids = parseIds(idsRaw);
+  if (!opts.yes) {
+    throw new FlintError("invalid", `Permanently deleting ${plural(ids.length, "thread")} cannot be undone. Re-run with --yes to confirm.`);
+  }
+  const r = await ctx.client.deleteForever(ids);
+  emit(ctx, { ...r, threadIds: ids }, (res) => `Permanently deleted ${plural(res.deleted, "message")} from ${plural(ids.length, "thread")}.`);
+}
+
+export async function emptyTrash(ctx: Ctx, opts: { account?: string; yes?: boolean }): Promise<void> {
+  if (!opts.yes) {
+    throw new FlintError("invalid", "Emptying Trash permanently deletes mail and cannot be undone. Re-run with --yes to confirm.");
+  }
+  const accountId = await resolveAccountId(ctx, opts.account);
+  const r = await ctx.client.emptyTrash(accountId);
+  emit(ctx, { ...r, accountId: accountId ?? null }, (res) =>
+    res.deleted > 0 ? `Emptied Trash: permanently deleted ${plural(res.deleted, "message")}.` : "Trash is already empty.",
+  );
 }

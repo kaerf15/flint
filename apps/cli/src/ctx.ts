@@ -16,6 +16,7 @@ export type Ctx = {
   style: Style;
   width: number;
   readFile(path: string): Promise<string>;
+  readStdin(): Promise<string>;
   env: Record<string, string | undefined>;
 };
 
@@ -42,6 +43,11 @@ export function parseLimit(raw: string | undefined, fallback: number): number {
 /** Collects repeated or comma-separated option values. */
 export function collect(value: string, previous: string[] = []): string[] {
   return [...previous, ...value.split(",").map((s) => s.trim()).filter(Boolean)];
+}
+
+/** Collects repeated option values verbatim (without splitting on commas, safe for file paths or regexes). */
+export function collectRaw(value: string, previous: string[] = []): string[] {
+  return [...previous, value];
 }
 
 const ADDRESS = /^(?:(.*?)\s*<([^<>\s]+@[^<>\s]+)>|([^<>\s]+@[^<>\s]+))$/;

@@ -577,3 +577,164 @@ describe("account management", () => {
     expect(f.calls.filter((c) => c.method === "listThreads").at(-1)?.params[0]).toMatchObject({ view: "blocked" });
   });
 });
+
+describe("permanent delete, pagination, compose attachments, library, rules, settings, daemon", () => {
+  it("requires --yes for delete-forever and empty-trash", async () => {
+    const f = fakeClient({
+      deleteForever: { deleted: 3 },
+      emptyTrash: { deleted: 5 },
+      listAccounts: [{ id: "a1", email: "me@x.co" }],
+    });
+    const noYes = await exec(["delete-forever", "7", "8"], f);
+    expect(noYes.code).toBe(1);
+    expect(noYes.err).toMatch(/--yes/);
+    expect(f.calls).toHaveLength(0);
+
+    const okDel = await exec(["delete-forever", "7", "8", "--yes"], f);
+    expect(okDel.code).toBe(0);
+    expect(okDel.out).toContain("Permanently deleted 3 messages from 2 threads.");
+    expect(f.calls.find((c) => c.method === "deleteForever")?.params).toEqual([[7, 8]]);
+
+    const noTrashYes = await exec(["empty-trash"], f);
+    expect(noTrashYes.code).toBe(1);
+    expect(noTrashYes.err).toMatch(/--yes/);
+
+    const okTrash = await exec(["empty-trash", "--account", "me@x.co", "--yes"], f);
+    expect(okTrash.code).toBe(0);
+    expect(okTrash.out).toContain("Emptied Trash: permanently deleted 5 messages.");
+    expect(f.calls.find((c) => c.method === "emptyTrash")?.params).toEqual(["a1"]);
+  });
+
+  it("supports --cursor pagination and load-older", async () => {
+    const f = fakeClient({
+      listThreads: { items: [item()], bundles: [], nextCursor: "tok123" },
+      loadOlder: { loaded: 15, hasMore: true },
+    });
+    const r = await exec(["list", "--cursor", "prev0"], f);
+    expect(r.code).toBe(0);
+    expect(f.calls[0]?.params[0]).toMatchObject({ cursor: "prev0" });
+    expect(r.out).toContain("More results: --cursor tok123");
+
+    const older = await exec(["load-older", "--view", "inbox"], f);
+    expect(older.code).toBe(0);
+    expect(older.out).toContain("Loaded 15 older messages.");
+    expect(f.calls.find((c) => c.method === "loadOlder")?.params[0]).toMatchObject({ view: "inbox" });
+  });
+
+  it("supports stdin --body -, --attach, --template, --signature, draft-show and draft-update", async () => {
+    const d = {
+      id: 21, accountId: "a1", mode: "new", from: "me@x.co",
+      to: [addr("", "a@b.co")], cc: [], bcc: [], subject: "Report", html: "<p>from stdin</p>",
+      attachments: [{ id: "att1", filename: "doc.pdf", mime: "application/pdf", size: 2048, contentId: null, inline: false }],
+    };
+    const f = fakeClient({
+      createDraft: d,
+      updateDraft: d,
+      getDraft: d,
+      addAttachment: d,
+      removeAttachment: { ...d, attachments: [] },
+      listTemplates: [{ id: 4, name: "Weekly", subject: "Weekly", html: "<p>tpl</p>" }],
+      listSignatures: [{ id: 9, name: "Work", html: "<p>Best</p>", accountIds: [], defaultForNew: false, defaultForReply: false }],
+    });
+    const r = await exec(
+      ["draft", "--to", "a@b.co", "--subject", "Report", "--body", "-", "--attach", "/tmp/doc.pdf", "--template", "Weekly", "--signature", "Work"],
+      f,
+      { readStdin: async () => "from stdin" },
+    );
+    expect(r.code).toBe(0);
+    expect(f.calls.find((c) => c.method === "createDraft")?.params[0]).toMatchObject({
+      html: "<p>from stdin</p>",
+      templateId: 4,
+    });
+    expect(f.calls.find((c) => c.method === "updateDraft")?.params).toEqual([21, { signatureId: 9 }]);
+    expect(f.calls.find((c) => c.method === "addAttachment")?.params).toEqual([21, "/tmp/doc.pdf"]);
+
+    const shown = await exec(["draft-show", "21"], f);
+    expect(shown.code).toBe(0);
+    expect(shown.out).toContain("Draft 21 (new)");
+    expect(shown.out).toContain("doc.pdf");
+
+    const updated = await exec(["draft-update", "21", "--subject", "Final", "--detach", "att1"], f);
+    expect(updated.code).toBe(0);
+    expect(f.calls.find((c) => c.method === "removeAttachment")?.params).toEqual([21, "att1"]);
+  });
+
+  it("manages templates, signatures, rules and settings", async () => {
+    const f = fakeClient({
+      listTemplates: [{ id: 1, name: "Intro", subject: "Hi", html: "<p>Hello</p>" }],
+      saveTemplate: { id: 2, name: "Thanks", subject: "TY", html: "<p>Thanks</p>" },
+      deleteTemplate: undefined,
+      listSignatures: [{ id: 1, name: "Work", html: "<p>Alex</p>", accountIds: [], defaultForNew: true, defaultForReply: false }],
+      saveSignature: { id: 2, name: "Short", html: "<p>A</p>", accountIds: [], defaultForNew: false, defaultForReply: true },
+      deleteSignature: undefined,
+      listRules: [{
+        id: 3, name: "News", enabled: true, accountId: null, match: "all",
+        conditions: [{ field: "from", op: "contains", value: "substack.com" }],
+        actions: [{ type: "category", category: "newsletters" }],
+      }],
+      saveRule: {
+        id: 4, name: "News", enabled: true, accountId: null, match: "all",
+        conditions: [{ field: "from", op: "contains", value: "substack.com" }],
+        actions: [{ type: "category", category: "newsletters" }, { type: "mark_read" }],
+      },
+      deleteRule: undefined,
+      applyRules: { changed: 4 },
+      getCliSettings: {
+        sync: { pollIntervalMinutes: 5, syncWindowDays: 30, idleEnabled: true },
+        notifications: { enabled: true, categories: ["people"], sound: true },
+      },
+      updateCliSettings: {
+        sync: { pollIntervalMinutes: 10, syncWindowDays: 30, idleEnabled: true },
+        notifications: { enabled: true, categories: ["people"], sound: false },
+      },
+    });
+
+    expect((await exec(["templates"], f)).out).toContain("Intro");
+    expect((await exec(["template", "save", "--name", "Thanks", "--subject", "TY", "--body", "Thanks"], f)).code).toBe(0);
+    expect((await exec(["template", "delete", "2"], f)).out).toContain("Deleted template 2.");
+
+    expect((await exec(["signatures"], f)).out).toContain("Work");
+    expect((await exec(["signature", "save", "--name", "Short", "--body", "A", "--default-reply"], f)).code).toBe(0);
+    expect((await exec(["signature", "delete", "2"], f)).out).toContain("Deleted signature 2.");
+
+    expect((await exec(["rules"], f)).out).toContain("News");
+    const addedRule = await exec([
+      "rule", "add", "--name", "News",
+      "--where", "from:contains:substack.com",
+      "--do", "category:newsletters",
+      "--do", "mark_read",
+    ], f);
+    expect(addedRule.code).toBe(0);
+    expect(f.calls.find((c) => c.method === "saveRule")?.params[0]).toMatchObject({
+      name: "News",
+      match: "all",
+      conditions: [{ field: "from", op: "contains", value: "substack.com" }],
+      actions: [{ type: "category", category: "newsletters" }, { type: "mark_read" }],
+    });
+    expect((await exec(["rule", "disable", "3"], f)).code).toBe(0);
+    expect((await exec(["rule", "apply"], f)).out).toContain("4 threads updated");
+    expect((await exec(["rule", "delete", "3"], f)).out).toContain("Deleted rule 3.");
+
+    expect((await exec(["settings", "get", "sync.pollIntervalMinutes"], f)).out.trim()).toBe("sync.pollIntervalMinutes = 5");
+    const setRes = await exec(["settings", "set", "sync.pollIntervalMinutes", "10"], f);
+    expect(setRes.code).toBe(0);
+    expect(f.calls.find((c) => c.method === "updateCliSettings")?.params).toEqual([{ sync: { pollIntervalMinutes: 10 } }]);
+  });
+
+  it("retries once via startDaemon when --autostart is passed and Flint is not running", async () => {
+    let booted = false;
+    const f = fakeClient({
+      listAccounts: () => {
+        if (!booted) throw new AppNotRunningError();
+        return [{ id: "a1", email: "me@x.co", name: "Me", provider: "imap", enabled: true }];
+      },
+    });
+    let starts = 0;
+    const r = await exec(["--autostart", "accounts"], f, {
+      startDaemon: async () => { starts++; booted = true; },
+    });
+    expect(r.code).toBe(0);
+    expect(starts).toBe(1);
+    expect(r.out).toContain("me@x.co");
+  });
+});
