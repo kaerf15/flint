@@ -80,10 +80,13 @@ export async function startHeadlessDaemon(opts: {
     );
   }
 
+  const childEnv: NodeJS.ProcessEnv = { ...env, FLINT_HEADLESS: "1" };
+  delete childEnv.ELECTRON_RUN_AS_NODE;
+
   const child = spawn(bin, ["--headless"], {
     detached: true,
     stdio: "ignore",
-    env: { ...env, FLINT_HEADLESS: "1" },
+    env: childEnv,
   });
   child.unref();
 
