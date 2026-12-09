@@ -111,7 +111,11 @@ export function createContext(platform: Platform, options: ServiceOptions = {}):
         notifyUser(platform, getSettings(), { title: "Back in your inbox", body: subject || "(no subject)", threadId });
         // The woken thread's latest message is unread locally; make the server agree.
         const byAccount = new Map<AccountId, typeof locations>();
-        for (const l of locations) byAccount.set(l.accountId, [...(byAccount.get(l.accountId) ?? []), l]);
+        for (const l of locations) {
+          let list = byAccount.get(l.accountId);
+          if (!list) byAccount.set(l.accountId, (list = []));
+          list.push(l);
+        }
         for (const [accountId, locs] of byAccount) {
           const report = await syncs.get(accountId).actions.setSeen(locs, false).catch((e: Error) => ({ ok: false, errors: [{ message: e.message }] }));
           if (!report.ok) log.warn("could not mark a woken thread unread on the server", { accountId });

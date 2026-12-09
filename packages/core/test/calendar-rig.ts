@@ -11,7 +11,7 @@ import { GOOGLE_CALENDAR_SCOPE } from "../src/mail/google-oauth";
 import { memorySecrets, type Platform } from "../src/platform";
 import { createContext, type ServiceContext } from "../src/service/context";
 import { invitesApi } from "../src/service/invites";
-import { makeStore, msg, person, seedImap } from "../src/store/testkit";
+import { msg, person, seedImap } from "../src/store/testkit";
 import type { FlintEvent } from "../src/types";
 import { createFakeCaldav, type FakeCaldav, type Flavor } from "./fake-caldav";
 

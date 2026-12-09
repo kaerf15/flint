@@ -9,7 +9,7 @@ import { ME, ME_NAME, PEOPLE } from "./people";
 import { createRng } from "./rng";
 import type { AcctKey, SeedMsg, SeedRecipient, SeedThread } from "./seedTypes";
 import { DAY } from "./seedTypes";
-import { nextId, plainSnippet, stripHtml, type MThread, type MockState } from "./state";
+import { nextId, plainSnippet, type MThread, type MockState } from "./state";
 import { formatFullDate } from "../lib/format";
 
 const MIN = 60_000;

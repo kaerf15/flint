@@ -1,7 +1,7 @@
 import { FlintError } from "@flint/core/types";
 import type {
   Account, AccountId, AddAccountInput, DeepPartial, FlintApi, FlintEvent, Folder, Signature,
-  MessageView, ServerConfig, Settings, SidebarData, SyncStatus, ThreadDetail, ThreadId, ThreadQuery,
+  MessageView, ServerConfig, Settings, SidebarData, SyncStatus, ThreadDetail, ThreadId,
 } from "@flint/core";
 import { approveSend, cancelSend, createDraft, deleteDraft, getDraft, sendDraft, updateDraft, type Ctx } from "./compose";
 import { mockAddCalDav, mockAddGoogleCalendar, mockListCalendars, mockRemoveCalendar, mockUpdateCalendar, refreshInviteRoutes } from "./calendars";
@@ -15,7 +15,6 @@ import { hiddenAccounts, isQueuedDraft, matchesSearch, parseSearch, queryThreads
 
 export type MockOptions = { now?: number; seed?: number; latencyMs?: number };
 
-const DAY = 86_400_000;
 const OLDER_BATCH = 25;
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
@@ -41,8 +40,14 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
     return t;
   };
   const changed = (ids: ThreadId[]) => {
+    const idSet = new Set(ids);
     const byAccount = new Map<AccountId, ThreadId[]>();
-    for (const t of state.threads) if (ids.includes(t.id)) byAccount.set(t.accountId, [...(byAccount.get(t.accountId) ?? []), t.id]);
+    for (const t of state.threads) {
+      if (!idSet.has(t.id)) continue;
+      let list = byAccount.get(t.accountId);
+      if (!list) byAccount.set(t.accountId, (list = []));
+      list.push(t.id);
+    }
     for (const [accountId, threadIds] of byAccount) emit({ type: "mail_changed", accountId, threadIds });
   };
   /** Applies `fn` to the threads, emits mail_changed and returns an undo token that restores them. */

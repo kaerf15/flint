@@ -1,5 +1,5 @@
 import { PEOPLE as P, SENDERS as S } from "./people";
-import { SIGNATURES, forwardedBlock, newsletterHtml, notificationHtml, textToMailHtml } from "./bodies";
+import { forwardedBlock, newsletterHtml, notificationHtml, textToMailHtml } from "./bodies";
 import { DAY, type SeedThread } from "./seedTypes";
 
 const pdf = (filename: string, size: number) => ({ filename, contentType: "application/pdf", size });

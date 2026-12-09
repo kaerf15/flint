@@ -13,9 +13,6 @@ export type Ctx = {
   timers: Map<number, ReturnType<typeof setTimeout>>;
 };
 
-const MIN = 60_000;
-const sameAddr = (a: Address, b: string) => a.address.toLowerCase() === b.toLowerCase();
-
 function findMessage(state: MockState, id: number): { thread: MThread; message: MessageView } {
   for (const thread of state.threads) {
     const message = thread.messages.find((m) => m.id === id);

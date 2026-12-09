@@ -45,8 +45,11 @@ export const inverseMove = (store: Store): InverseOp => async (actions, locs, sn
   for (const loc of locs) {
     const home = homeOf(store, before.get(loc.messageRowId) ?? []);
     if (!home) continue;
-    if (home.kind === "folder") folders.set(home.folderId, [...(folders.get(home.folderId) ?? []), loc]);
-    else ({ inbox, trash, spam, archive })[home.kind].push(loc);
+    if (home.kind === "folder") {
+      let list = folders.get(home.folderId);
+      if (!list) folders.set(home.folderId, (list = []));
+      list.push(loc);
+    } else ({ inbox, trash, spam, archive })[home.kind].push(loc);
   }
   const reports: ActionReport[] = [];
   if (inbox.length) reports.push(await actions.moveToInbox(inbox));

@@ -9,7 +9,7 @@ import { memorySecrets, type Platform } from "../src/platform";
 import { createContext } from "../src/service/context";
 import { conflictsFor, connectGoogleCalendar, rsvpViaGoogle } from "../src/service/invites-google";
 import { parsed } from "../src/calendar/fixtures";
-import { FlintError, type Account } from "../src/types";
+import { FlintError } from "../src/types";
 
 type Call = { method: string; url: URL; headers: Record<string, string>; body: unknown };
 const reply = (status: number, body: unknown = {}) => ({ ok: status < 400, status, json: async () => body });
@@ -213,7 +213,7 @@ function setup(hooks: { google?: GoogleCalendarClient; googleAuth?: never } & Re
   const refreshes: URLSearchParams[] = [];
   const ctx = createContext(platform, {
     dbPath: ":memory:", now: () => NOW, googleClient: { clientId: "cid", clientSecret: "sec" },
-    fetch: (async (url: string, init?: { body?: string }) => {
+    fetch: (async (_url: string, init?: { body?: string }) => {
       refreshes.push(new URLSearchParams(init?.body ?? ""));
       return { ok: true, status: 200, json: async () => ({ access_token: "FRESH", expires_in: 3600 }) };
     }) as never,

@@ -145,7 +145,12 @@ export function libraryApi(ctx: ServiceContext): LibraryApi {
       const plan = await planActions(rules, threadIds);
       const byAction = new Map<string, { action: RuleAction; threads: ThreadId[] }>();
       for (const [threadId, actions] of plan) {
-        for (const a of actions) byAction.set(key(a), { action: a, threads: [...(byAction.get(key(a))?.threads ?? []), threadId] });
+        for (const a of actions) {
+          const k = key(a);
+          let entry = byAction.get(k);
+          if (!entry) byAction.set(k, (entry = { action: a, threads: [] }));
+          entry.threads.push(threadId);
+        }
       }
       for (const { action, threads } of byAction.values()) await perform(action, threads);
       return { changed: [...plan.entries()].filter(([, actions]) => actions.some((a) => a.type !== "notify")).length };

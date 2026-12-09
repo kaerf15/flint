@@ -78,8 +78,8 @@ export function GeneralTab() {
       setReceiptsEndpoint(settings.receipts.endpoint);
       return;
     }
-    void save({ receipts: { endpoint: trimmed } }).then(() => {
-      toast.show({ message: trimmed ? "已保存回执服务地址" : "已清空回执服务地址" });
+    void save({ receipts: { endpoint: trimmed } }).then((ok) => {
+      if (ok) toast.show({ message: trimmed ? "已保存回执服务地址" : "已清空回执服务地址" });
     });
   };
 
@@ -257,12 +257,10 @@ export function GeneralTab() {
                 onChange={(e) => setReceiptsEndpoint(e.target.value)}
                 onBlur={commitReceiptsEndpoint}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.currentTarget.blur();
-                    commitReceiptsEndpoint();
-                  }
+                  if (e.key === "Enter") e.currentTarget.blur();
                 }}
               />
+              <span className={styles.mutedNote}>已读回执服务地址：用于追踪已发邮件的打开状态（不上传正文与收件人），留空则停用追踪。</span>
             </>
           ) : null}
         </div>

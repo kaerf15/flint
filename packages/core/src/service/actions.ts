@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { FlintApi } from "../api";
-import { FlintError, type AccountId, type ThreadId } from "../types";
+import { FlintError, type AccountId } from "../types";
 import { inverseFlagged, inverseMove, inverseSeen } from "./actionOps";
 import { blockedApi } from "./blocked";
 import { categoriesApi } from "./categories";
@@ -33,17 +33,28 @@ export function actionsApi(ctx: ServiceContext): ActionsApi {
     const failedIds = new Set<number>();
     const errors: string[] = [];
     for (const [accountId, group] of byAccount) {
-      const report = await ctx.syncs.get(accountId).actions.deleteForever(group);
-      for (const id of report.failedMessageIds) failedIds.add(id);
-      for (const err of report.errors) errors.push(err.message);
+      try {
+        const report = await ctx.syncs.get(accountId).actions.deleteForever(group);
+        for (const id of report.failedMessageIds) failedIds.add(id);
+        for (const err of report.errors) errors.push(err.message);
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err));
+        for (const loc of group) failedIds.add(loc.messageRowId);
+      }
     }
 
     const succeeded = locs.filter((l) => !failedIds.has(l.messageRowId));
     if (succeeded.length > 0) {
-      const touched = store.purgeMessages(succeeded.map((l) => l.messageRowId));
-      const touchedAccounts = new Set(succeeded.map((l) => l.accountId));
-      for (const accountId of touchedAccounts) {
-        ctx.emit({ type: "mail_changed", accountId, threadIds: touched });
+      const touched = new Set(store.purgeMessages(succeeded.map((l) => l.messageRowId)));
+      const threadsByAccount = new Map<AccountId, Set<number>>();
+      for (const loc of succeeded) {
+        if (!touched.has(loc.threadId)) continue;
+        let set = threadsByAccount.get(loc.accountId);
+        if (!set) threadsByAccount.set(loc.accountId, (set = new Set()));
+        set.add(loc.threadId);
+      }
+      for (const [accountId, ids] of threadsByAccount) {
+        ctx.emit({ type: "mail_changed", accountId, threadIds: [...ids] });
       }
     }
 

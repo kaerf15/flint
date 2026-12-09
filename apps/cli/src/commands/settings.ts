@@ -79,12 +79,17 @@ export async function settingsGet(ctx: Ctx, key?: string): Promise<void> {
   emit(ctx, { key, value: val }, (r) => `${r.key} = ${JSON.stringify(r.value)}`);
 }
 
+const DYNAMIC_MAP_PATHS = new Set(["compose.defaultSignatureByAccount", "compose.defaultReplySignatureByAccount"]);
+
 export async function settingsSet(ctx: Ctx, key: string, rawValue: string): Promise<void> {
   const parsed = parseSettingValue(rawValue);
   const patch = buildPatch(key, parsed);
   // Validate the target key exists before issuing a write so typos never emit a spurious settings event.
   const current = await ctx.client.getCliSettings();
-  getByPath(current, key);
+  const parts = splitPath(key);
+  const parentPath = parts.slice(0, 2).join(".");
+  if (parts.length === 3 && DYNAMIC_MAP_PATHS.has(parentPath)) getByPath(current, parentPath);
+  else getByPath(current, key);
   const updated = await ctx.client.updateCliSettings(patch);
   const nextVal = getByPath(updated, key);
   emit(ctx, { key, value: nextVal }, (r) => `Updated ${r.key} = ${JSON.stringify(r.value)}`);

@@ -232,7 +232,6 @@ describe("markReplied, seenPing, stopTracking", () => {
   it("marks replied by thread id", async () => {
     const s = setup();
     await s.client.prepareTracked(input(s));
-    const trackedId = s.store.findTrackedByMessageId(s.seed.account.id, "out1@example.com")!;
     const [out] = s.store.ingestMessages(s.seed.account.id, s.seed.sent.id, [
       msg({ uid: 1, messageId: "out1@example.com", from: [me()], to: [carla, dan], date: T0 }),
     ]);

@@ -103,7 +103,11 @@ function rankedGroups(input: SectionInput, entries: Entry[]): { section: Section
 
 function byStaticOrder(entries: Entry[], actionMeta: string | undefined): Section[] {
   const groups = new Map<string, Row[]>();
-  for (const e of entries) groups.set(e.group, [...(groups.get(e.group) ?? []), toRow(e)]);
+  for (const e of entries) {
+    let list = groups.get(e.group);
+    if (!list) groups.set(e.group, (list = []));
+    list.push(toRow(e));
+  }
   return [...groups.entries()]
     .sort((a, b) => GROUP_ORDER.indexOf(a[0]) - GROUP_ORDER.indexOf(b[0]))
     .map(([title, rows]) => ({ id: title, title, meta: title === "操作" ? actionMeta : undefined, rows }));

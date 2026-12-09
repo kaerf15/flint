@@ -59,7 +59,11 @@ function groupThreads(store: Store, threadIds: ThreadId[]): Map<AccountId, Threa
 
 function groupLocations(locs: MessageLocation[]): Map<AccountId, MessageLocation[]> {
   const out = new Map<AccountId, MessageLocation[]>();
-  for (const l of locs) out.set(l.accountId, [...(out.get(l.accountId) ?? []), l]);
+  for (const l of locs) {
+    let list = out.get(l.accountId);
+    if (!list) out.set(l.accountId, (list = []));
+    list.push(l);
+  }
   return out;
 }
 
