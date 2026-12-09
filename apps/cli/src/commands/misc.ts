@@ -1,6 +1,6 @@
 import { AppNotRunningError } from "@flint/core/agent/client";
 import { FlintError, type FlintEvent } from "@flint/core/types";
-import { emit, parseId, parseLimit, type Ctx } from "../ctx";
+import { emit, formatBytes, parseId, parseLimit, plural, resolveAccountId, type Ctx } from "../ctx";
 import { renderTable } from "../table";
 import { formatFull, formatShort } from "../time";
 
@@ -26,6 +26,37 @@ export async function accounts(ctx: Ctx): Promise<void> {
     l.map((a) => [a.id, a.email, a.name, a.provider, a.enabled ? "yes" : "no"]),
     { width: ctx.width, style: ctx.style },
   ));
+}
+
+export async function quota(ctx: Ctx, opts: { account?: string }): Promise<void> {
+  const accountId = await resolveAccountId(ctx, opts.account);
+  const rows = await ctx.client.getQuota(accountId);
+  emit(ctx, rows, (list) => {
+    if (list.length === 0) return "No accounts.";
+    const sections = list.map((q) => {
+      const lines = [ctx.style.bold(`${q.email} (${q.provider})`)];
+      if (q.server) {
+        const used = q.server.usedBytes !== null ? formatBytes(q.server.usedBytes) : "unknown";
+        const limit = q.server.limitBytes !== null ? formatBytes(q.server.limitBytes) : "unlimited";
+        const pct = q.server.percent !== null ? ` (${q.server.percent}%)` : "";
+        lines.push(`Server quota: ${used} / ${limit}${pct}`);
+      } else {
+        lines.push(`Server quota: unavailable${q.serverNote ? ` (${q.serverNote})` : ""}`);
+      }
+      lines.push(`Local synced: ${plural(q.local.messages, "message")} (${formatBytes(q.local.bytes)})`);
+      const nonEmpty = q.local.folders.filter((f) => f.messages > 0);
+      const shown = nonEmpty.length > 0 ? nonEmpty : q.local.folders;
+      if (shown.length > 0) {
+        lines.push(renderTable(
+          ["FOLDER", "ROLE", "MESSAGES", "SIZE"],
+          shown.map((f) => [f.name, f.role ?? "", String(f.messages), formatBytes(f.bytes)]),
+          { width: ctx.width, style: ctx.style },
+        ));
+      }
+      return lines.join("\n");
+    });
+    return sections.join("\n\n");
+  });
 }
 
 export async function receipts(ctx: Ctx, idRaw: string | undefined, opts: { limit?: string }): Promise<void> {

@@ -8,9 +8,11 @@ export type CliClient = Omit<FlintApi, "subscribe"> & { events(): AsyncIterable<
 export type Ctx = {
   client: CliClient;
   json: boolean;
+  isTTY: boolean;
   out(line: string): void;
   /** Notes for the person or agent that must not pollute stdout (JSON stays parseable). */
   warn(line: string): void;
+  confirm(prompt: string): Promise<boolean>;
   sleep(ms: number): Promise<void>;
   now: Date;
   style: Style;
@@ -36,8 +38,22 @@ export function parseIds(raw: string[], what?: string): number[] {
 
 export function parseLimit(raw: string | undefined, fallback: number): number {
   if (raw === undefined) return fallback;
-  if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 200) throw new FlintError("invalid", `--limit must be a number from 1 to 200.`);
+  if (!/^\d+$/.test(raw) || Number(raw) < 1 || Number(raw) > 500) {
+    throw new FlintError("invalid", "--limit must be a number from 1 to 500 (use --cursor to paginate more).");
+  }
   return Number(raw);
+}
+
+/** Human-readable binary byte size (e.g. "0 B", "14 KB", "3.2 MB", "1.45 GB"). */
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  if (bytes < 1024) return `${Math.round(bytes)} B`;
+  const kb = bytes / 1024;
+  if (kb < 1024) return `${kb >= 100 ? Math.round(kb) : kb.toFixed(1).replace(/\.0$/, "")} KB`;
+  const mb = kb / 1024;
+  if (mb < 1024) return `${mb >= 100 ? Math.round(mb) : mb.toFixed(1).replace(/\.0$/, "")} MB`;
+  const gb = mb / 1024;
+  return `${gb >= 100 ? Math.round(gb) : gb.toFixed(2).replace(/\.00$/, "")} GB`;
 }
 
 /** Collects repeated or comma-separated option values. */

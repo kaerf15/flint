@@ -54,6 +54,8 @@ export function buildGmailRaw(p: ParsedSearch): string | null {
   if (p.pinned === true) parts.push("is:starred");
   if (p.after !== null) parts.push(`after:${gmailDay(p.after)}`);
   if (p.before !== null) parts.push(`before:${gmailDay(p.before)}`);
+  if (p.larger !== null) parts.push(`larger:${p.larger}`);
+  if (p.smaller !== null) parts.push(`smaller:${p.smaller}`);
   return parts.length ? parts.join(" ") : null;
 }
 
@@ -80,6 +82,8 @@ export function buildImapCriteria(p: ParsedSearch): SearchObject | null {
   if (p.pinned === true) out.flagged = true;
   if (p.after !== null) out.since = new Date(p.after);
   if (p.before !== null) out.before = new Date(p.before);
+  if (p.larger !== null) out.larger = p.larger;
+  if (p.smaller !== null) out.smaller = p.smaller;
   return Object.keys(out).length ? out : null;
 }
 

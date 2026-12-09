@@ -1,4 +1,4 @@
-import { FlintError, type AccountId, type Folder, type FolderId, type MailboxRole } from "../types";
+import { FlintError, type AccountId, type Folder, type FolderId, type FolderStorage, type MailboxRole } from "../types";
 import { rowToFolder, type FolderRow } from "./mappers";
 import { deleteMessages } from "./rollup";
 import type { Sql } from "./sql";
@@ -67,6 +67,36 @@ export class FoldersRepo {
   /** Folders with unread (unseen non-draft messages) and total message counts. Gmail counts come from labels via message_folders. */
   listFolders(accountId: AccountId): Folder[] {
     return this.q.all<FolderRow>(`SELECT f.*, ${COUNTS} FROM folders f WHERE f.account_id = ? ORDER BY f.name COLLATE NOCASE`, accountId).map(rowToFolder);
+  }
+
+  /** Local storage rollup for an account: distinct synced messages/bytes and per-folder logical totals (via message_folders). */
+  folderStorage(accountId: AccountId): { messages: number; bytes: number; folders: FolderStorage[] } {
+    const totals = this.q.get<{ messages: number; bytes: number }>(
+      "SELECT COUNT(*) AS messages, COALESCE(SUM(size), 0) AS bytes FROM messages WHERE account_id = ?",
+      accountId,
+    ) ?? { messages: 0, bytes: 0 };
+    const rows = this.q.all<{ id: number; name: string; path: string; role: string | null; messages: number; bytes: number }>(
+      `SELECT f.id, f.name, f.path, f.role, COUNT(mf.message_id) AS messages, COALESCE(SUM(m.size), 0) AS bytes
+       FROM folders f
+       LEFT JOIN message_folders mf ON mf.folder_id = f.id
+       LEFT JOIN messages m ON m.id = mf.message_id
+       WHERE f.account_id = ?
+       GROUP BY f.id
+       ORDER BY bytes DESC, f.name COLLATE NOCASE`,
+      accountId,
+    );
+    return {
+      messages: totals.messages,
+      bytes: totals.bytes,
+      folders: rows.map((r) => ({
+        folderId: r.id,
+        name: r.name,
+        path: r.path,
+        role: (r.role as MailboxRole | null) ?? null,
+        messages: r.messages,
+        bytes: r.bytes,
+      })),
+    };
   }
 
   getFolderSyncState(folderId: FolderId): FolderSyncState {

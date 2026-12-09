@@ -89,8 +89,10 @@ export const MIGRATIONS: readonly string[] = [
   CREATE INDEX messages_gm ON messages (account_id, gm_msgid);
   CREATE INDEX messages_date ON messages (date DESC);
 
-  -- Which folders/labels a message is in. Generic IMAP: exactly its folder_id.
-  -- Gmail: one row per X-GM-LABELS entry that maps to a known folder.
+  -- Logical folder/label membership (source of truth for views, searches, and counts).
+  -- Note: messages.folder_id is only the physical IMAP UID anchor (UNIQUE(folder_id, uid))
+  -- and may lag behind optimistic moves or Gmail label changes; always query message_folders
+  -- (or the v_message_folders view) for where a message logically lives.
   CREATE TABLE message_folders (
     message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
     folder_id INTEGER NOT NULL REFERENCES folders(id) ON DELETE CASCADE,
@@ -393,5 +395,24 @@ export const MIGRATIONS: readonly string[] = [
   `,
   /* 15: index subject per account to speed up subject-based thread aggregation. */ `
   CREATE INDEX IF NOT EXISTS messages_account_subject ON messages (account_id, subject);
+  `,
+  /* 16: read-only convenience view for logical folder membership (join through message_folders, not messages.folder_id). */ `
+  CREATE VIEW IF NOT EXISTS v_message_folders AS
+  SELECT
+    mf.message_id,
+    m.account_id,
+    m.thread_id,
+    mf.folder_id,
+    f.name AS folder_name,
+    f.path AS folder_path,
+    f.role AS folder_role,
+    m.uid,
+    m.size,
+    m.date,
+    m.seen,
+    m.draft
+  FROM message_folders mf
+  JOIN messages m ON m.id = mf.message_id
+  JOIN folders f ON f.id = mf.folder_id;
   `,
 ];

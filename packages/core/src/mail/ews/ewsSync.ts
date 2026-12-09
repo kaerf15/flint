@@ -4,7 +4,7 @@ import { logger } from "../../log";
 import { inTargets, type ParsedSearch } from "../../search";
 import type { Store } from "../../store";
 import type { IngestAttachment, IngestMessage } from "../../store/types";
-import { FlintError, type Account, type AccountId, type Folder, type FlintEvent, type MailboxRole, type SyncStatus, type ThreadId } from "../../types";
+import { FlintError, type Account, type AccountId, type AccountQuota, type Folder, type FlintEvent, type MailboxRole, type SyncStatus, type ThreadId } from "../../types";
 import type { MailAuth } from "../connect";
 import { attachmentPath, readCached, writeCached } from "../sync/attachments";
 import type { Batch } from "../sync/folderSync";
@@ -128,6 +128,10 @@ export class EwsAccountSync {
 
   status(): SyncStatus {
     return this.#status;
+  }
+
+  async getQuota(): Promise<{ server: AccountQuota["server"]; serverNote?: string }> {
+    return { server: null, serverNote: "Exchange EWS does not expose mailbox quota via IMAP QUOTA." };
   }
 
   start(): void {

@@ -63,4 +63,17 @@ describe("openDb", () => {
     const saved = JSON.parse((db.prepare("SELECT value FROM settings WHERE key = 'app'").get() as { value: string }).value);
     expect(saved).toEqual({ appearance: { theme: "dark" }, codes: { enabled: true } });
   });
+
+  it("migration 16 creates v_message_folders reflecting logical membership via message_folders", () => {
+    const db = openDb(":memory:");
+    db.exec(`INSERT INTO accounts (id, email, provider, auth_kind, imap_host, imap_port, imap_secure, smtp_host, smtp_port, smtp_secure, username, created_at)
+             VALUES ('acc1', 'a@x.co', 'gmail', 'password', 'h', 993, 1, 'h', 465, 1, 'a', 0)`);
+    db.exec(`INSERT INTO folders (id, account_id, path, name, role) VALUES (1, 'acc1', 'INBOX', 'Inbox', 'inbox'), (2, 'acc1', '[Gmail]/Trash', 'Trash', 'trash')`);
+    db.exec(`INSERT INTO threads (id, account_id, thread_key, subject, last_date) VALUES (1, 'acc1', 'k1', 'Hi', 100)`);
+    // Physical anchor messages.folder_id = 1 (Inbox), logical membership message_folders.folder_id = 2 (Trash)
+    db.exec(`INSERT INTO messages (id, account_id, folder_id, thread_id, uid, date, size) VALUES (10, 'acc1', 1, 1, 5, 100, 4096)`);
+    db.exec(`INSERT INTO message_folders (message_id, folder_id) VALUES (10, 2)`);
+    const rows = db.prepare("SELECT message_id, folder_id, folder_role, size FROM v_message_folders").all();
+    expect(rows).toEqual([{ message_id: 10, folder_id: 2, folder_role: "trash", size: 4096 }]);
+  });
 });

@@ -85,7 +85,7 @@ function reuse(prev: ThreadListItem[], next: ThreadListItem[]): ThreadListItem[]
   });
 }
 
-function derive(raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[], sort: "newest" | "oldest") {
+function derive(raw: ThreadListItem[], bundles: Bundle[], hidden: ThreadId[], sort: "newest" | "oldest" | "size") {
   const gone = new Set(hidden);
   const items = gone.size ? raw.filter((i) => !gone.has(i.id)) : raw;
   return { items, entries: buildEntries(items, bundles, sort) };

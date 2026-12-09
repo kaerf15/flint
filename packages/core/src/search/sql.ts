@@ -100,6 +100,8 @@ export function buildSearchWhere(p: ParsedSearch, now: number): SqlFragment & { 
   }
   if (p.before !== null) { parts.push("m.date < ?"); params.push(p.before); }
   if (p.after !== null) { parts.push("m.date >= ?"); params.push(p.after); }
+  if (p.larger !== null) { parts.push("m.size > ?"); params.push(p.larger); }
+  if (p.smaller !== null) { parts.push("m.size < ?"); params.push(p.smaller); }
 
   const positiveIn = p.in.some((f) => !f.negated);
   return { sql: parts.length ? parts.join(" AND ") : "1=1", params, excludeTrashSpam: !positiveIn };
@@ -108,5 +110,6 @@ export function buildSearchWhere(p: ParsedSearch, now: number): SqlFragment & { 
 /** True when the search has nothing to match on, so the caller can return an empty page. */
 export function isEmptySearch(p: ParsedSearch): boolean {
   return !p.terms.some((t) => words(t.text).length > 0) && p.from.length + p.to.length + p.cc.length + p.subject.length + p.in.length + p.account.length === 0
-    && p.hasAttachment === null && p.unread === null && p.pinned === null && p.snoozed === null && p.before === null && p.after === null;
+    && p.hasAttachment === null && p.unread === null && p.pinned === null && p.snoozed === null && p.before === null && p.after === null
+    && p.larger === null && p.smaller === null;
 }

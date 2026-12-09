@@ -1,6 +1,6 @@
 import type {
   AutoconfigResult,
-  Account, AccountId, AddAccountInput, Category, AgentActivity, AgentSkillStatus, Contact,
+  Account, AccountId, AccountQuota, AddAccountInput, Category, AgentActivity, AgentSkillStatus, Contact,
   DeepPartial, Draft, DraftInit, DraftPatch, FlintEvent, Folder, FolderId, MessageRowId,
   MessageView, Provider, ReceiptDetail, Rule, ScheduledSend, SendResult, ServerField, Settings, SidebarData, AvatarRef,
   Invite, InviteConflicts, InviteListItem, RsvpResponse,
@@ -38,6 +38,8 @@ export interface FlintApi {
   // Sync
   syncNow(accountId?: AccountId): Promise<void>;
   getSyncStatus(): Promise<SyncStatus[]>;
+  /** Server IMAP QUOTA (when supported) plus local SQLite per-folder storage totals. */
+  getQuota(accountId?: AccountId): Promise<AccountQuota[]>;
 
   // Navigation and reading
   getSidebar(): Promise<SidebarData>;
@@ -199,7 +201,7 @@ export type FlintMethod = Exclude<keyof FlintApi, "subscribe">;
 export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "accounts" | "admin"> = {
   listAccounts: "read", autoconfig: "accounts", testConnection: "accounts", addAccount: "accounts",
   updateAccount: "accounts", removeAccount: "accounts", setAccountAvatar: "admin", getAvatars: "admin",
-  syncNow: "read", getSyncStatus: "read",
+  syncNow: "read", getSyncStatus: "read", getQuota: "read",
   getSidebar: "read", listThreads: "read", loadOlder: "read", searchServer: "read", getThread: "read", getMessage: "read",
   allowRemoteImages: "modify", listFolders: "read", createFolder: "modify", saveAttachment: "read", openAttachment: "admin", exportMessage: "read",
   suggestContacts: "read", listContacts: "read", saveContact: "modify", deleteContact: "modify",
@@ -209,7 +211,7 @@ export const METHOD_TIERS: Record<FlintMethod, "read" | "modify" | "send" | "acc
   blockSender: "modify", unblockSender: "modify", listBlocked: "read",
   createDraft: "modify", getDraft: "read", updateDraft: "modify", deleteDraft: "modify", listDrafts: "read", openServerDraft: "modify",
   addAttachment: "modify", removeAttachment: "modify",
-  sendDraft: "send", cancelSend: "modify", listScheduled: "read", approveSend: "admin",
+  sendDraft: "send", cancelSend: "modify", listScheduled: "read", approveSend: "accounts",
   listSignatures: "read", saveSignature: "modify", deleteSignature: "modify",
   listTemplates: "read", saveTemplate: "modify", deleteTemplate: "modify",
   listRules: "read", saveRule: "modify", deleteRule: "modify", applyRules: "modify",

@@ -145,6 +145,17 @@ export function createMockApi(opts: MockOptions = {}): FlintApi {
       syncSet(accountId, { state: "idle", lastSyncAt: now(), progress: undefined });
     },
     async getSyncStatus() { return state.sync; },
+    async getQuota(accountId) {
+      const accounts = accountId ? state.accounts.filter((a) => a.id === accountId) : state.accounts;
+      return accounts.map((a) => ({
+        accountId: a.id,
+        email: a.email,
+        provider: a.provider,
+        server: null,
+        serverNote: "Mock mode: no mail server is contacted.",
+        local: { messages: 0, bytes: 0, folders: [] },
+      }));
+    },
 
     // Navigation and reading
     async getSidebar(): Promise<SidebarData> {

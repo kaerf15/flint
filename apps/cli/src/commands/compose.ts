@@ -178,8 +178,43 @@ export async function send(ctx: Ctx, draftId: string | undefined, opts: ComposeO
   }
   const result = await ctx.client.sendDraft(id, sendAt === undefined ? undefined : { sendAt });
   emit(ctx, result, (r) => {
-    if (r.status === "awaiting_approval") return `Draft ${id} is waiting for your approval. Open Agent Activity in Flint to approve it.`;
+    if (r.status === "awaiting_approval") {
+      return `Draft ${id} is waiting for your approval (scheduled id ${r.scheduledId}). Approve in Flint → Agent Activity, or after human confirmation run: flint approve ${r.scheduledId}`;
+    }
     if (r.status === "failed" || r.status === "cancelled") return `Draft ${id} was not sent (${r.status}).`;
     return `Queued draft ${id}. It sends at ${formatFull(r.sendAt)}.`;
   });
+}
+
+export async function approve(ctx: Ctx, idRaw: string, opts: { yes?: boolean }): Promise<void> {
+  const id = parseId(idRaw, "scheduled id");
+  const queued = await ctx.client.listScheduled().catch(() => []);
+  const item = queued.find((s) => s.id === id);
+  if (!opts.yes) {
+    if (!ctx.isTTY || ctx.json) {
+      throw new FlintError(
+        "invalid",
+        "Approving a queued send requires human confirmation. Run in an interactive terminal or pass --yes ONLY after the human has explicitly confirmed sending this email.",
+      );
+    }
+    const details = item
+      ? [
+          `Scheduled send ${item.id} (draft ${item.draftId})`,
+          `To: ${formatAddresses(item.to) || "(none)"}`,
+          `Subject: ${item.subject || "(none)"}`,
+          ...(item.requestedBy ? [`Requested by: ${item.requestedBy}`] : []),
+        ].join("\n")
+      : `Scheduled send ${id}`;
+    ctx.warn(details);
+    const ok = await ctx.confirm("Approve and send this email? [y/N] ");
+    if (!ok) throw new FlintError("invalid", "Approval cancelled.");
+  }
+  const updated = await ctx.client.approveSend(id, true);
+  emit(ctx, updated, (s) => `Approved queued send ${s.id}. It sends at ${formatFull(s.sendAt)}.`);
+}
+
+export async function deny(ctx: Ctx, idRaw: string): Promise<void> {
+  const id = parseId(idRaw, "scheduled id");
+  const updated = await ctx.client.approveSend(id, false);
+  emit(ctx, updated, (s) => `Denied queued send ${s.id}; the email will not be sent.`);
 }

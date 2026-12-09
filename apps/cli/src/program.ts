@@ -3,12 +3,12 @@ import { collect, collectRaw, type CliClient, type Ctx } from "./ctx";
 import { act, categorize, deleteForever, emptyTrash, move, snooze, VERBS } from "./commands/actions";
 import { attachment, block, blocked, cancel, contactDelete, contacts, contactSave, deleteDraft, drafts, exportMail, folderCreate, folders, queue, undo, unsubscribe } from "./commands/manage";
 import { AGENT_GUIDE } from "./agent-guide";
-import { draft, draftShow, draftUpdate, forward, reply, send } from "./commands/compose";
+import { approve, deny, draft, draftShow, draftUpdate, forward, reply, send } from "./commands/compose";
 import { daemonStart, daemonStatus, daemonStop } from "./commands/daemon";
 import { invites, rsvp } from "./commands/invites";
 import { signatureDelete, signatureSave, signaturesList, templateDelete, templateSave, templatesList } from "./commands/library";
 import { list, loadOlder, read, search } from "./commands/read";
-import { accounts, activity, receipts, status, watch } from "./commands/misc";
+import { accounts, activity, quota, receipts, status, watch } from "./commands/misc";
 import { ruleAdd, ruleApply, ruleDelete, rulesList, ruleToggle } from "./commands/rules";
 import { settingsGet, settingsSet } from "./commands/settings";
 import { accountAdd, accountAutoconfig, accountList, accountRemove, accountShow, accountSync, accountTest, accountUpdate } from "./commands/accounts";
@@ -24,6 +24,7 @@ export type Deps = {
   env: Record<string, string | undefined>;
   readFile(path: string): Promise<string>;
   readStdin?: () => Promise<string>;
+  confirm?: (prompt: string) => Promise<boolean>;
   startDaemon?: () => Promise<void>;
   sleep(ms: number): Promise<void>;
 };
@@ -34,16 +35,19 @@ const EXAMPLES: Record<string, string> = {
   daemon: "flint daemon status\n  flint daemon start\n  flint daemon stop",
   accounts: "flint accounts",
   account: 'flint account list\n  flint account show me@gmail.com\n  flint account sync me@gmail.com\n  flint account add --email me@gmail.com --name "Alex" --provider gmail --password-env GMAIL_APP_PASSWORD\n  flint account add --email me@corp.com --name "Alex" --provider ews --password-env CORP_PW\n  flint account update me@gmail.com --name "Alex Rivera" --color "#5f8fb5"\n  flint account remove me@gmail.com --yes',
-  list: 'flint list --unread --limit 10\n  flint list --view pinned\n  flint list --category newsletters --account me@example.com\n  flint list --cursor <nextCursor>',
+  list: 'flint list --unread --limit 10\n  flint list --view pinned\n  flint list --sort size --limit 50\n  flint list --category newsletters --account me@example.com\n  flint list --cursor <nextCursor>',
   "load-older": "flint load-older\n  flint load-older --view inbox --account me@example.com",
   read: "flint read 1234\n  flint read 1234 --raw\n  flint read 1234 --json",
-  search: 'flint search "from:cindy has:attachment"\n  flint search "invoice" --account me@example.com --limit 5 --server',
+  search: 'flint search "from:cindy has:attachment"\n  flint search "larger:5MB" --sort size\n  flint search "invoice" --account me@example.com --limit 5 --server',
+  quota: "flint quota\n  flint quota --account me@example.com --json",
   draft: 'flint draft --to cindy@example.com --subject "Lunch" --body "Are you free Friday?"\n  flint draft --to a@b.co --subject "Report" --body-file note.txt --attach report.pdf\n  echo "Hello" | flint draft --to a@b.co --subject "Pipe" --body -',
   "draft-show": "flint draft-show 12",
   "draft-update": 'flint draft-update 12 --subject "Updated" --attach chart.png\n  flint draft-update 12 --detach <attachmentId>',
   reply: 'flint reply 1234 --body "Thanks, on it."\n  flint reply 1234 --all --body "Works for me." --attach notes.pdf',
   forward: 'flint forward 1234 --to cindy@example.com --body "FYI"',
   send: 'flint send 12\n  flint send 12 --at "2026-10-26 09:00"\n  flint send 12 --at tomorrow\n  flint send --to a@b.co --subject Hi --body "Hello" --attach file.pdf',
+  approve: "flint approve 3\n  flint approve 3 --yes   # only after explicit human confirmation",
+  deny: "flint deny 3",
   archive: "flint archive 1234 1235 1236",
   trash: "flint trash 1234",
   "delete-forever": "flint delete-forever 1234 --yes",
@@ -86,7 +90,7 @@ const EXAMPLES: Record<string, string> = {
 };
 
 const VERB_HELP: Record<string, string> = {
-  archive: "Archive threads", trash: "Move threads to trash", pin: "Pin threads", unpin: "Unpin threads",
+  archive: "Archive threads", trash: "Move threads to Trash (recoverable; does not free quota — see delete-forever / empty-trash)", pin: "Pin threads", unpin: "Unpin threads",
   "mark-read": "Mark threads read (flint read prints a thread)", unread: "Mark threads unread", spam: "Mark threads as spam",
   mute: "Mute threads (new replies skip the inbox)", unmute: "Unmute threads", unsnooze: "Bring snoozed threads back now",
 };
@@ -107,8 +111,10 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     return {
       client: deps.connect(agent),
       json: o.json === true,
+      isTTY: deps.isTTY,
       out: (line) => deps.stdout(`${line}\n`),
       warn: (line) => deps.stderr(`${line}\n`),
+      confirm: deps.confirm ?? (async () => false),
       sleep: deps.sleep,
       now: deps.now(),
       style: makeStyle(deps.isTTY && o.json !== true),
@@ -219,13 +225,18 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     .argument("[account]", "account id or email (omit for all accounts)")
     .action(async (target: string | undefined, _o, cmd: Command) => accountSync(ctxFor(cmd), target));
 
+  command("quota", "Show server IMAP storage quota and local per-folder storage totals")
+    .option("--account <email>", "only this account")
+    .action(async (o, cmd: Command) => quota(ctxFor(cmd), o));
+
   command("list", "List threads")
     .option("--view <view>", "inbox, pinned, sent, drafts, archive, trash, spam, snoozed or blocked", "inbox")
     .option("--account <email>", "only this account (without it, accounts hidden from the unified inbox are left out)")
     .option("--unread", "only unread threads")
     .option("--focused", "inbox only: people threads, others folded away")
     .option("--category <name>", "inbox only: people, notifications or newsletters")
-    .option("--limit <n>", "how many threads (1 to 200)", "25")
+    .option("--sort <order>", "newest, oldest or size")
+    .option("--limit <n>", "how many threads (1 to 500)", "25")
     .option("--cursor <token>", "pagination cursor from previous page")
     .action(async (o, cmd: Command) => list(ctxFor(cmd), o));
 
@@ -240,10 +251,11 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     .option("--raw", "print bodies as stored, without converting HTML")
     .action(async (id: string, o, cmd: Command) => read(ctxFor(cmd), id, o));
 
-  command("search", "Search mail (supports from:, to:, cc:, subject:, has:attachment, is:unread, before:, after:)")
+  command("search", "Search mail (supports from:, to:, cc:, subject:, has:attachment, is:unread, before:, after:, larger:, smaller:)")
     .argument("<query>")
     .option("--account <email>", "only this account")
-    .option("--limit <n>", "how many threads (1 to 200)", "25")
+    .option("--sort <order>", "newest, oldest or size")
+    .option("--limit <n>", "how many threads (1 to 500)", "25")
     .option("--cursor <token>", "pagination cursor from previous page")
     .option("--server", "also search the mail server and fetch older matches that are not on this computer yet")
     .action(async (q: string, o, cmd: Command) => search(ctxFor(cmd), q, o));
@@ -369,6 +381,13 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     .action(async (id: string, o: { out?: string }, cmd: Command) => exportMail(ctxFor(cmd), id, o));
   command("cancel", "Cancel a queued send (it stays a draft)")
     .argument("<scheduledId>").action(async (id: string, _o, cmd: Command) => cancel(ctxFor(cmd), id));
+  command("approve", "Approve a queued send awaiting approval (requires human confirmation)")
+    .argument("<scheduledId>")
+    .option("-y, --yes", "confirm approval (only after explicit human confirmation)")
+    .action(async (id: string, o: { yes?: boolean }, cmd: Command) => approve(ctxFor(cmd), id, o));
+  command("deny", "Deny a queued send awaiting approval")
+    .argument("<scheduledId>")
+    .action(async (id: string, _o, cmd: Command) => deny(ctxFor(cmd), id));
   command("undo", "Undo an action using the token printed after it")
     .argument("<token>").action(async (t: string, _o, cmd: Command) => undo(ctxFor(cmd), t));
   command("unsubscribe", "Unsubscribe from the sender of a message (not allowed while sending needs approval)")
@@ -389,12 +408,12 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
   command("draft-delete", "Delete a draft").argument("<draftId>").action(async (id: string, _o, cmd: Command) => deleteDraft(ctxFor(cmd), id));
   command("queue", "List queued, scheduled and awaiting-approval sends").action(async (_o, cmd: Command) => queue(ctxFor(cmd)));
   command("contacts", "List or search contacts by name or address")
-    .argument("[query]").option("--limit <n>", "how many (1 to 200)", "25")
+    .argument("[query]").option("--limit <n>", "how many (1 to 500)", "25")
     .action(async (q: string | undefined, o, cmd: Command) => contacts(ctxFor(cmd), q, o));
   const contactCmd = command("contact", "Manage contacts (list, save, delete)");
   const contactSub = (name: string, desc: string): Command => subcommand(contactCmd, name, desc);
   contactSub("list", "List or search contacts")
-    .argument("[query]").option("--limit <n>", "how many (1 to 200)", "25")
+    .argument("[query]").option("--limit <n>", "how many (1 to 500)", "25")
     .action(async (q: string | undefined, o, cmd: Command) => contacts(ctxFor(cmd), q, o));
   contactSub("save", "Create or update a contact")
     .argument("<email>").option("--name <name>", "display name").option("--rename <oldEmail>", "replace an existing contact address")
@@ -403,10 +422,10 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     .argument("<email>")
     .action(async (email: string, _o, cmd: Command) => contactDelete(ctxFor(cmd), email));
   command("receipts", "List tracked mail, or show one tracked message's recipients")
-    .argument("[trackedId]").option("--limit <n>", "how many (1 to 200)", "25")
+    .argument("[trackedId]").option("--limit <n>", "how many (1 to 500)", "25")
     .action(async (id: string | undefined, o, cmd: Command) => receipts(ctxFor(cmd), id, o));
   command("invites", "List upcoming calendar invitations with your answer")
-    .option("--account <email>", "only this account").option("--limit <n>", "how many (1 to 200)", "25")
+    .option("--account <email>", "only this account").option("--limit <n>", "how many (1 to 500)", "25")
     .action(async (o, cmd: Command) => invites(ctxFor(cmd), o));
   command("rsvp", "Answer the calendar invitation in a thread (sends your answer to the organizer)")
     .argument("<threadId>").argument("<answer>", "yes, maybe or no").option("--note <text>", "a short note sent with your answer")
@@ -416,7 +435,7 @@ export function buildProgram(deps: Deps, jsonMode = false): Command {
     .option("--reconnect", "keep retrying with backoff when Flint goes away")
     .action(async (o, cmd: Command) => watch(ctxFor(cmd), o));
   command("activity", "Show recent agent activity")
-    .option("--limit <n>", "how many (1 to 200)", "20")
+    .option("--limit <n>", "how many (1 to 500)", "20")
     .action(async (o, cmd: Command) => activity(ctxFor(cmd), o));
 
   program.command("agents").description("Guide for scripts and AI agents: IDs, JSON, exit codes, approval flow")

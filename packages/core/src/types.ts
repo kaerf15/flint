@@ -106,6 +106,36 @@ export type SyncStatus = {
   progress?: { done: number; total: number; folder?: string };
 };
 
+export type FolderStorage = {
+  folderId: FolderId;
+  name: string;
+  path: string;
+  role: MailboxRole | null;
+  messages: number;
+  bytes: number;
+};
+
+export type AccountQuota = {
+  accountId: AccountId;
+  email: string;
+  provider: Provider;
+  /** Server-reported IMAP QUOTA (RFC 2087/9208), or null when the server does not advertise QUOTA or is offline. */
+  server: {
+    usedBytes: number | null;
+    limitBytes: number | null;
+    percent: number | null;
+    root?: string;
+  } | null;
+  /** Note when server quota could not be fetched (e.g. server does not support IMAP QUOTA or connection failed). */
+  serverNote?: string;
+  /** Local SQLite rollup of synced message sizes (distinct messages across the account + per-folder logical breakdown). */
+  local: {
+    messages: number;
+    bytes: number;
+    folders: FolderStorage[];
+  };
+};
+
 // ---------- Lists ----------
 
 export type View =
@@ -121,9 +151,9 @@ export type ThreadQuery = {
   category?: Category;     // inbox only: open one bundle
   unreadOnly?: boolean;
   hasAttachments?: boolean; // only threads with a message carrying an attachment
-  sort?: "newest" | "oldest";
+  sort?: "newest" | "oldest" | "size";
   cursor?: string;         // opaque, from ThreadPage.nextCursor
-  limit?: number;          // default 50, max 200
+  limit?: number;          // default 50, max 500
 };
 
 export type ThreadListItem = {
@@ -135,6 +165,8 @@ export type ThreadListItem = {
   lastDate: number;         // resurfaced_at when later
   messageCount: number;
   unreadCount: number;
+  /** Total RFC 822 size in bytes across messages in this thread visible in the view. */
+  sizeBytes?: number;
   hasAttachments: boolean;
   pinned: boolean;
   muted: boolean;

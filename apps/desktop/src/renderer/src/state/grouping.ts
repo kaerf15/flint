@@ -16,9 +16,10 @@ export function entryDate(entry: ListEntry): number {
 }
 
 /** Threads and bundles in one list, ordered by date. Bundles sit where their latest mail falls. */
-export function buildEntries(items: ThreadListItem[], bundles: Bundle[], sort: "newest" | "oldest" = "newest"): ListEntry[] {
+export function buildEntries(items: ThreadListItem[], bundles: Bundle[], sort: "newest" | "oldest" | "size" = "newest"): ListEntry[] {
   const threads: ListEntry[] = items.map((item) => ({ kind: "thread", key: threadKey(item.id), item }));
   if (bundles.length === 0) return threads;
+  if (sort === "size") return [...threads, ...bundles.map((bundle): BundleEntry => ({ kind: "bundle", key: bundleKey(bundle.category), bundle }))];
   const dir = sort === "newest" ? -1 : 1;
   const out = [...threads];
   for (const bundle of bundles) {

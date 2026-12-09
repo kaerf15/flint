@@ -15,7 +15,7 @@ import { avatarStoreFor } from "./avatars";
 const log = logger("service.accounts");
 
 export type AccountsApi = Pick<FlintApi,
-  "listAccounts" | "autoconfig" | "testConnection" | "addAccount" | "updateAccount" | "removeAccount">;
+  "listAccounts" | "autoconfig" | "testConnection" | "addAccount" | "updateAccount" | "removeAccount" | "getQuota">;
 
 const serverSchema = z.object({
   imapHost: z.string().trim().min(1), imapPort: z.number().int().min(1).max(65535), imapSecure: z.boolean(),
@@ -192,6 +192,28 @@ export function accountsApi(ctx: ServiceContext): AccountsApi {
       await rm(join(platform.dataDir, "attachments", safeFilename(id, "account")), { recursive: true, force: true });
       ctx.scheduler.poke();
       changed(id);
+    },
+
+    async getQuota(accountId) {
+      const accounts = accountId ? [store.requireAccount(accountId)] : store.listAccounts();
+      return Promise.all(accounts.map(async (account) => {
+        const local = store.folderStorage(account.id);
+        if (!account.enabled) {
+          return { accountId: account.id, email: account.email, provider: account.provider, server: null, serverNote: "Account is disabled.", local };
+        }
+        if (!ctx.syncs.isRunning(account.id)) {
+          return { accountId: account.id, email: account.email, provider: account.provider, server: null, serverNote: "Account sync is not running.", local };
+        }
+        const remote = await ctx.syncs.get(account.id).getQuota();
+        return {
+          accountId: account.id,
+          email: account.email,
+          provider: account.provider,
+          server: remote.server,
+          ...(remote.serverNote ? { serverNote: remote.serverNote } : {}),
+          local,
+        };
+      }));
     },
   };
 }

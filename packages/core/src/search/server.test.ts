@@ -15,4 +15,10 @@ describe("search server fixtures", () => {
     const c = buildImapCriteria(p);
     expect(c && Object.fromEntries(Object.entries(c).map(([k, v]) => [k, v instanceof Date ? dayString(v.getTime()) : v]))).toEqual(want);
   });
+
+  it("translates larger: and smaller: for both Gmail X-GM-RAW and generic IMAP SEARCH", () => {
+    const p = parseSearch("larger:5MB smaller:50MB from:alex");
+    expect(buildGmailRaw(p)).toBe(`from:alex larger:${5 * 1024 ** 2} smaller:${50 * 1024 ** 2}`);
+    expect(buildImapCriteria(p)).toEqual({ from: "alex", larger: 5 * 1024 ** 2, smaller: 50 * 1024 ** 2 });
+  });
 });

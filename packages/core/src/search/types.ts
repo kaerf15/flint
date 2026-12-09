@@ -16,4 +16,6 @@ export type ParsedSearch = {
   snoozed: boolean | null;
   before: number | null;        // epoch ms, start of that local day (exclusive)
   after: number | null;         // epoch ms, start of that local day (inclusive)
+  larger: number | null;        // bytes (strictly greater than)
+  smaller: number | null;       // bytes (strictly less than)
 };

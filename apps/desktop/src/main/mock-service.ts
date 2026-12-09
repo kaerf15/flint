@@ -59,6 +59,7 @@ export function createMockService(dataDir: string): FlintService {
 
     async syncNow() {},
     async getSyncStatus() { return syncStatus; },
+    async getQuota() { return []; },
 
     async getSidebar() { return sidebar; },
     async listThreads() { return emptyPage; },

@@ -49,7 +49,8 @@ export async function folders(ctx: Ctx, opts: { account?: string }): Promise<voi
   const accounts = (await ctx.client.listAccounts()).filter((a) => only === undefined || a.id === only);
   const rows = (await Promise.all(accounts.map(async (a) => (await ctx.client.listFolders(a.id)).map((f) => ({ ...f, account: a.email }))))).flat();
   emit(ctx, rows, (l) => l.length === 0 ? "No folders." : renderTable(
-    ["ID", "ACCOUNT", "NAME", "ROLE", "UNREAD"], l.map((f) => [String(f.id), f.account, f.name, f.role ?? "", String(f.unread)]),
+    ["ID", "ACCOUNT", "NAME", "ROLE", "UNREAD", "TOTAL"],
+    l.map((f) => [String(f.id), f.account, f.name, f.role ?? "", String(f.unread), String(f.total ?? 0)]),
     { width: ctx.width, style: ctx.style },
   ));
 }

@@ -298,3 +298,33 @@ describe("listThreads: receipts", () => {
     expect(store.listThreads({ view: "sent" }).items[0]!.receipt).toBeNull();
   });
 });
+
+describe("listThreads: size, sorting and folderStorage", () => {
+  it("computes sizeBytes, sorts by size with cursor pagination, and filters by larger:/smaller:", () => {
+    const { store, s, ing } = fixture();
+    ing(s.inbox.id, { uid: 1, messageId: "small@x", subject: "Small", from: [person("A")], date: T0, size: 500 });
+    ing(s.inbox.id, { uid: 2, messageId: "big1@x", subject: "Big", from: [person("B")], date: T0 + 1000, size: 3_000_000 });
+    ing(s.inbox.id, { uid: 3, messageId: "big2@x", references: ["big1@x"], subject: "Re: Big", from: [person("B")], date: T0 + 2000, size: 4_000_000 });
+    ing(s.inbox.id, { uid: 4, messageId: "med@x", subject: "Medium", from: [person("C")], date: T0 + 3000, size: 100_000 });
+
+    const p1 = store.listThreads({ view: "inbox", sort: "size", limit: 2 });
+    expect(p1.items.map((t) => [t.subject, t.sizeBytes])).toEqual([
+      ["Big", 7_000_000],
+      ["Medium", 100_000],
+    ]);
+    expect(p1.nextCursor).not.toBeNull();
+
+    const p2 = store.listThreads({ view: "inbox", sort: "size", limit: 2, cursor: p1.nextCursor! });
+    expect(p2.items.map((t) => [t.subject, t.sizeBytes])).toEqual([["Small", 500]]);
+    expect(p2.nextCursor).toBeNull();
+
+    expect(store.listThreads({ view: "search", search: "larger:1MB" }).items.map((t) => t.subject)).toEqual(["Big"]);
+    expect(store.listThreads({ view: "search", search: "smaller:1KB" }).items.map((t) => t.subject)).toEqual(["Small"]);
+
+    const storage = store.folderStorage(s.account.id);
+    expect(storage.messages).toBe(4);
+    expect(storage.bytes).toBe(7_100_500);
+    const inboxRow = storage.folders.find((f) => f.role === "inbox");
+    expect(inboxRow).toMatchObject({ messages: 4, bytes: 7_100_500 });
+  });
+});

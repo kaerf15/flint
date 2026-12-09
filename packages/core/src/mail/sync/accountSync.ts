@@ -1,7 +1,7 @@
 import type { ImapFlow, SearchObject } from "imapflow";
 import { logger } from "../../log";
 import type { Store } from "../../store";
-import { FlintError, type Account, type AccountId, type Folder, type FlintEvent, type MailboxRole, type SyncStatus, type ThreadId } from "../../types";
+import { FlintError, type Account, type AccountId, type AccountQuota, type Folder, type FlintEvent, type MailboxRole, type SyncStatus, type ThreadId } from "../../types";
 import { ServerActions } from "../actions";
 import { createImapClient, describeConnectError, isConnectionDroppedError, isConnectionLimitError, type MailAuth } from "../connect";
 import { refreshSystemProxy, resolveSystemProxyAsync } from "../proxy";
@@ -326,6 +326,31 @@ export class AccountSync implements ImapRunner {
         return res;
       }
       throw error;
+    }
+  }
+
+  /** Queries RFC 2087/9208 IMAP QUOTA on INBOX. Never throws: unsupported or offline servers return server: null with a note. */
+  async getQuota(): Promise<{ server: AccountQuota["server"]; serverNote?: string }> {
+    try {
+      const res = await this.run((c) => c.getQuota("INBOX"));
+      if (!res) return { server: null, serverNote: "Server does not advertise IMAP QUOTA." };
+      const usedBytes = typeof res.storage?.usage === "number" ? res.storage.usage : null;
+      const limitBytes = typeof res.storage?.limit === "number" ? res.storage.limit : null;
+      const percent = usedBytes !== null && limitBytes !== null && limitBytes > 0
+        ? Math.round((usedBytes / limitBytes) * 1000) / 10
+        : null;
+      return {
+        server: {
+          usedBytes,
+          limitBytes,
+          percent,
+          ...(res.quotaRoot ? { root: res.quotaRoot } : {}),
+        },
+      };
+    } catch (error) {
+      const message = (error as Error).message || "Could not query server quota.";
+      log.warn("quota query failed", { reason: message });
+      return { server: null, serverNote: message };
     }
   }
 

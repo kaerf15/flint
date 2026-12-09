@@ -173,11 +173,12 @@ describe.skipIf(!gm)("agent API and flint CLI against a real FlintService", { ti
   it("rejects admin methods and honors settings.agents.accounts", async () => {
     const client = connectAgent({ dataDir, agent: "intruder" });
     await expect(client.getSettings()).rejects.toMatchObject({ code: "permission" });
-    await expect(client.approveSend(1, true)).rejects.toMatchObject({ code: "permission" });
     await expect(client.recentCodes()).rejects.toMatchObject({ code: "permission" });
     await service.updateSettings({ agents: { accounts: "deny" } });
     await expect(client.removeAccount("x")).rejects.toMatchObject({ code: "permission" });
+    await expect(client.approveSend(1, true)).rejects.toMatchObject({ code: "permission" });
     await service.updateSettings({ agents: { accounts: "allow" } });
+    await expect(client.approveSend(1, true)).rejects.toMatchObject({ code: "not_found" });
     expect((await rows()).some((a) => a.agent === "intruder" && a.status === "denied")).toBe(true);
   });
 

@@ -10,7 +10,7 @@ IDs (all positive integers)
   message id      printed as "Message N" in "flint read"; used by unsubscribe, export
   attachment id   printed in "flint read" as "attachment N"; used by "flint attachment"
   draft id        printed by draft, reply, forward; used by send, draft-show, draft-update, draft-delete
-  scheduled id    "flint queue", and the scheduledId from "flint send --json"; used by cancel
+  scheduled id    "flint queue", and the scheduledId from "flint send --json"; used by cancel, approve, deny
   tracked id      "flint receipts"; used by "flint receipts <id>"
   rule/template/signature id  from "flint rules", "flint templates", "flint signatures"
   undo token      printed after every reversible thread action as "Undo: flint undo <token>"
@@ -27,18 +27,21 @@ JSON on success (stdout)
   status          {running,sync,counts:{inbox,pinned,drafts,snoozed,scheduled,awaitingApproval}}
   sync            {synced:true,account?:string}
   daemon          status: {running,mode,pid,socketPath}; start: {started,alreadyRunning?,pid,socketPath}; stop: {stopped,pid}
-  list, search    {"items":[{id,subject,participants,unreadCount,lastDate,...}],"bundles":[],"nextCursor":string|null}
+  list, search    {"items":[{id,subject,participants,unreadCount,lastDate,sizeBytes,...}],"bundles":[],"nextCursor":string|null}
+  quota           [{accountId,email,provider,server:{usedBytes,limitBytes,percent,root?}|null,serverNote?,local:{messages,bytes,folders}}]
   load-older      {loaded,hasMore}
   read            {id,accountId,subject,messages:[{id,from,to,cc,date,text,html,attachments:[{id,filename,size}]}]}
-  archive, trash, pin, unpin, mark-read, unread, spam, mute, unmute, unsnooze, move, snooze, categorize
+  archive, pin, unpin, mark-read, unread, spam, mute, unmute, unsnooze, move, snooze, categorize
                   {undoToken,threadIds}
-  delete-forever  {deleted,threadIds}            # permanent; requires --yes
-  empty-trash     {deleted,accountId}            # permanent; requires --yes
+  trash           {undoToken,threadIds,permanent:false,freesQuota:false}   # recoverable; does NOT free quota
+  delete-forever  {deleted,threadIds,permanent:true}                       # permanent; requires --yes
+  empty-trash     {deleted,accountId,permanent:true}                       # permanent; requires --yes
   block, unblock  {blocked|unblocked:pattern}
   blocked         [{pattern,createdAt}]
   draft, draft-show, draft-update, reply, forward   the draft {id,to,cc,subject,attachments,...}
   draft-delete    {deleted:draftId}
   send            {scheduledId,sendAt,undoUntil,status}   status: pending, awaiting_approval, failed, cancelled
+  approve, deny   the updated scheduled send {id,draftId,status,sendAt,...}
   cancel          the draft that was kept
   queue           [{id,draftId,subject,to,sendAt,status,requestedBy}]
   drafts          [{id,to,subject,...}]
@@ -49,7 +52,7 @@ JSON on success (stdout)
   rules           [{id,name,enabled,accountId,match,conditions,actions}]
   rule            list/add/enable/disable/delete/apply
   settings        get: settings object (or {key,value}); set: {key,value}
-  folders         [{id,account,name,role,unread}]
+  folders         [{id,account,name,role,unread,total}]
   folder          create: {id,accountId,path,name,role,unread,total}
   attachment      {path}
   export          {path}
@@ -64,20 +67,31 @@ JSON on success (stdout)
 
 Approval flow
   Settings, Agents sets what agents may do. With sending on "ask", "flint send" returns status
-  awaiting_approval and nothing is sent until the user approves it in Agent Activity (or you
-  cancel it with "flint cancel <scheduledId>"). With "deny", send fails with code permission.
+  awaiting_approval and nothing is sent until the user approves it in Agent Activity, or approves it
+  from the CLI with "flint approve <scheduledId>" (interactive confirmation, or "--yes" ONLY after
+  explicit human confirmation), or denies/cancels it with "flint deny <scheduledId>" / "flint cancel <scheduledId>".
+  With "deny", send fails with code permission.
   "flint unsubscribe" and "flint rsvp" are refused while sending is "ask" or "deny", because they send mail
   (or change the user's calendar) without an approval step.
   With modify on "deny", only read commands work.
-  Account and settings writes ("flint account add|update|remove|test|autoconfig", "flint settings set") follow Settings, Agents -> Manage accounts.
+  Account, settings writes, and CLI send approvals ("flint account add|update|remove|test|autoconfig",
+  "flint settings set", "flint approve|deny") follow Settings, Agents -> Manage accounts.
+
+Delete semantics (Trash vs permanent deletion)
+  flint trash <ids...>              moves threads to Trash (recoverable; undoable; does NOT free mailbox quota)
+  flint delete-forever <ids...> --yes  permanently expunges threads from server & local DB (irreversible; frees quota)
+  flint empty-trash [--account] --yes  permanently expunges all mail currently in Trash (irreversible; frees quota)
 
 Search operators ("flint search <query>")
   from: to: cc: subject: in: account:   in: takes inbox, sent, drafts, trash, spam, archive or a folder name
   has:attachment   is:unread  is:read  is:pinned  is:snoozed   before:YYYY-MM-DD  after:YYYY-MM-DD
+  larger:SIZE  smaller:SIZE   (e.g. larger:5MB, smaller:100KB, larger:1.5G)
   A leading - negates ("-from:news"), "quoted phrases" match exactly.
   Anything else (filename:, label:) is treated as plain text and a warning goes to stderr.
-  Pass --account <email> to limit to one account. Add --server to also search the mail server for older matches.
-  Pass --cursor <nextCursor> on "flint list" or "flint search" to page through results; use "flint load-older" to pull older mail from the server.
+  Pass --account <email> to limit to one account. Pass --sort newest|oldest|size to control ordering.
+  Add --server to also search the mail server for older matches.
+  Pass --limit <1..500> and --cursor <nextCursor> on "flint list" or "flint search" to page through results;
+  use "flint load-older" to pull older mail from the server.
 
 Recipes
   Headless background daemon (no GUI window)
@@ -85,6 +99,12 @@ Recipes
     flint daemon status                   # check whether GUI or headless daemon is running
     flint daemon stop                     # stop the headless daemon
     flint --autostart list --unread       # auto-start headless daemon if Flint is closed
+  Storage cleanup & quota
+    flint quota                           # server IMAP quota + local per-folder storage totals
+    flint search "larger:5MB" --sort size --limit 50   # find largest threads
+    flint list --view trash --sort size --limit 50     # inspect Trash by size
+    flint delete-forever <threadId...> --yes           # permanently erase (frees quota)
+    flint empty-trash --yes                            # permanently empty Trash (frees quota)
   Triage unread people mail
     flint list --unread --category people --limit 25 --json
     flint read <threadId>                 # text; HTML mail is converted, links shown as [text](url)
@@ -98,6 +118,8 @@ Recipes
     flint draft-update 12 --subject "Final" --attach appendix.pdf
     flint reply <threadId> --body "Thanks, on it."   # prints: Draft 12 created.
     flint send 12                                    # or one-step: flint send --to a@b.co --subject "Hi" --body "Hello" --attach a.pdf
+    flint approve <scheduledId> [--yes]              # approve awaiting send (use --yes ONLY after explicit human confirmation)
+    flint deny <scheduledId>                         # deny an awaiting send
     flint cancel <scheduledId>                       # within the undo window or while awaiting approval
   Templates, signatures, rules and settings
     flint template save --name "Intro" --subject "Hello" --body "Nice to meet you."

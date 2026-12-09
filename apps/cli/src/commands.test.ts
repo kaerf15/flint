@@ -794,4 +794,88 @@ describe("permanent delete, pagination, compose attachments, library, rules, set
       actions: [{ type: "notify", enabled: false }],
     });
   });
+
+  it("supports quota, --sort size, limit up to 500, folder TOTAL, trash semantics, and approve/deny", async () => {
+    const f = fakeClient({
+      listAccounts: [{ id: "a1", email: "me@x.co" }],
+      listFolders: [{ id: 4, name: "Receipts", role: null, unread: 2, total: 19 }],
+      listThreads: {
+        items: [{
+          id: 9, accountId: "a1", subject: "Heavy", snippet: "", participants: [addr("Alice", "a@x.co")],
+          lastDate: NOW.getTime(), messageCount: 1, unreadCount: 0, sizeBytes: 5 * 1024 * 1024,
+          hasAttachments: true, pinned: false, muted: false, snoozedUntil: null, category: "people", hasDraft: false, receipt: null,
+        }],
+        bundles: [], nextCursor: null,
+      },
+      getQuota: [{
+        accountId: "a1", email: "me@x.co", provider: "gmail",
+        server: { usedBytes: 10 * 1024 ** 3, limitBytes: 15 * 1024 ** 3, percent: 66.7 },
+        local: { messages: 42, bytes: 120 * 1024 ** 2, folders: [{ folderId: 1, name: "INBOX", path: "INBOX", role: "inbox", messages: 42, bytes: 120 * 1024 ** 2 }] },
+      }],
+      trash: { undoToken: "u-trash" },
+      deleteForever: { deleted: 2 },
+      emptyTrash: { deleted: 5 },
+      listScheduled: [{ id: 7, draftId: 12, subject: "Hello", to: [addr("Bob", "b@x.co")], sendAt: NOW.getTime(), status: "awaiting_approval", requestedBy: "claude" }],
+      approveSend: (_id: number, ok: boolean) => ({ id: 7, draftId: 12, subject: "Hello", to: [addr("Bob", "b@x.co")], sendAt: NOW.getTime(), status: ok ? "pending" : "cancelled" }),
+    });
+
+    // folders shows TOTAL column
+    const fld = await exec(["folders"], f);
+    expect(fld.code).toBe(0);
+    expect(fld.out).toMatch(/TOTAL/);
+    expect(fld.out).toMatch(/4\s+me@x.co\s+Receipts\s+2\s+19/);
+
+    // limit up to 500 allowed; 501 rejected with --cursor guidance
+    expect((await exec(["list", "--limit", "500", "--sort", "size"], f)).code).toBe(0);
+    expect(f.calls.at(-1)).toEqual({ method: "listThreads", params: [{ view: "inbox", accountId: undefined, unreadOnly: undefined, focused: undefined, category: undefined, sort: "size", limit: 500, cursor: undefined }] });
+    const tooHigh = await exec(["list", "--limit", "501"], f);
+    expect(tooHigh.code).toBe(1);
+    expect(tooHigh.err).toContain("1 to 500");
+    expect(tooHigh.err).toContain("--cursor");
+
+    // threadTable shows SIZE column and larger: is not flagged as unknown operator
+    const srch = await exec(["search", "larger:5MB", "--sort", "size"], f);
+    expect(srch.code).toBe(0);
+    expect(srch.err).toBe("");
+    expect(srch.out).toContain("SIZE");
+    expect(srch.out).toContain("5 MB");
+
+    // quota command
+    const q = await exec(["quota"], f);
+    expect(q.code).toBe(0);
+    expect(q.out).toContain("10 GB / 15 GB (66.7%)");
+    expect(q.out).toContain("42 messages");
+
+    // trash vs delete-forever vs empty-trash semantics
+    const tr = await exec(["trash", "9"], f);
+    expect(tr.out).toContain("does NOT free mailbox quota");
+    const trJson = await exec(["trash", "9", "--json"], f);
+    expect(JSON.parse(trJson.out)).toMatchObject({ permanent: false, freesQuota: false, threadIds: [9] });
+    const dfJson = await exec(["delete-forever", "9", "--yes", "--json"], f);
+    expect(JSON.parse(dfJson.out)).toMatchObject({ permanent: true, deleted: 2 });
+    const etJson = await exec(["empty-trash", "--yes", "--json"], f);
+    expect(JSON.parse(etJson.out)).toMatchObject({ permanent: true, deleted: 5 });
+
+    // approve: non-TTY without --yes fails; TTY confirm true succeeds; TTY confirm false cancels; --yes succeeds; deny succeeds
+    const noTty = await exec(["approve", "7"], f, { isTTY: false });
+    expect(noTty.code).toBe(1);
+    expect(noTty.err).toContain("human confirmation");
+
+    const ttyNo = await exec(["approve", "7"], f, { isTTY: true, confirm: async () => false });
+    expect(ttyNo.code).toBe(1);
+    expect(ttyNo.err).toContain("Approval cancelled");
+
+    const ttyYes = await exec(["approve", "7"], f, { isTTY: true, confirm: async () => true });
+    expect(ttyYes.code).toBe(0);
+    expect(ttyYes.out).toContain("Approved queued send 7");
+    expect(f.calls.at(-1)).toEqual({ method: "approveSend", params: [7, true] });
+
+    const withYes = await exec(["approve", "7", "--yes"], f, { isTTY: false });
+    expect(withYes.code).toBe(0);
+
+    const denied = await exec(["deny", "7"], f);
+    expect(denied.code).toBe(0);
+    expect(denied.out).toContain("Denied queued send 7");
+    expect(f.calls.at(-1)).toEqual({ method: "approveSend", params: [7, false] });
+  });
 });

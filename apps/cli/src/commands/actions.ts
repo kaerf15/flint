@@ -25,6 +25,17 @@ export async function act(ctx: Ctx, verb: string, idsRaw: string[]): Promise<voi
   if (!v) throw new FlintError("internal", `Unknown action ${verb}.`);
   const ids = parseIds(idsRaw);
   const r = await v.run(ctx.client, ids);
+  if (verb === "trash") {
+    emit(
+      ctx,
+      { ...r, threadIds: ids, permanent: false, freesQuota: false },
+      () => withUndo(
+        `Moved ${plural(ids.length, "thread")} to Trash (recoverable; does NOT free mailbox quota — use "flint delete-forever --yes" or "flint empty-trash --yes" to permanently erase).`,
+        r.undoToken,
+      ),
+    );
+    return;
+  }
   emit(ctx, { ...r, threadIds: ids }, () => withUndo(`${v.past} ${plural(ids.length, "thread")}.`, r.undoToken));
 }
 
@@ -70,7 +81,7 @@ export async function deleteForever(ctx: Ctx, idsRaw: string[], opts: { yes?: bo
     throw new FlintError("invalid", `Permanently deleting ${plural(ids.length, "thread")} cannot be undone. Re-run with --yes to confirm.`);
   }
   const r = await ctx.client.deleteForever(ids);
-  emit(ctx, { ...r, threadIds: ids }, (res) => `Permanently deleted ${plural(res.deleted, "message")} from ${plural(ids.length, "thread")}.`);
+  emit(ctx, { ...r, threadIds: ids, permanent: true }, (res) => `Permanently deleted ${plural(res.deleted, "message")} from ${plural(ids.length, "thread")}.`);
 }
 
 export async function emptyTrash(ctx: Ctx, opts: { account?: string; yes?: boolean }): Promise<void> {
@@ -79,7 +90,7 @@ export async function emptyTrash(ctx: Ctx, opts: { account?: string; yes?: boole
   }
   const accountId = await resolveAccountId(ctx, opts.account);
   const r = await ctx.client.emptyTrash(accountId);
-  emit(ctx, { ...r, accountId: accountId ?? null }, (res) =>
+  emit(ctx, { ...r, accountId: accountId ?? null, permanent: true }, (res) =>
     res.deleted > 0 ? `Emptied Trash: permanently deleted ${plural(res.deleted, "message")}.` : "Trash is already empty.",
   );
 }

@@ -11,14 +11,15 @@ import { categoryClause, viewPredicate } from "./threadViews";
 
 const log = logger("store.threads");
 export const DEFAULT_LIMIT = 50;
-export const MAX_LIMIT = 200;
+export const MAX_LIMIT = 500;
 const DRAFTS_SCAN_LIMIT = 100_000;
 
 type Where = { sql: string; params: Param[] };
-type MsgRow = { id: number; thread_id: number; from_json: string; date: number; seen: number; draft: number; has_attachments: number; snippet: string };
+type MsgRow = { id: number; thread_id: number; from_json: string; date: number; seen: number; draft: number; has_attachments: number; size: number; snippet: string };
 type ThreadRow = { id: number; account_id: string; subject: string; category: string; pinned: number; muted: number; snoozed_until: number | null; resurfaced_at: number | null };
 
 const KEY = "MAX(MAX(m.date), COALESCE(t.resurfaced_at, 0))";
+const SIZE_KEY = "SUM(m.size)";
 
 export function encodeCursor(key: number, id: number): string {
   return Buffer.from(JSON.stringify([key, id])).toString("base64url");
@@ -88,7 +89,7 @@ export class ThreadListRepo {
     const entries = [
       ...localDraftEntries(this.q, query.accountId).filter((e) => !hidden.has(e.item.accountId)),
       ...serverRows.flatMap((r) => { const item = serverItems.get(r.id); return item ? [{ key: r.k, id: r.id, item }] : []; }),
-    ];
+    ].map((e) => (query.sort === "size" ? { ...e, key: e.item.sizeBytes ?? 0 } : e));
     const asc = query.sort === "oldest";
     entries.sort((a, b) => (asc ? a.key - b.key || a.id - b.id : b.key - a.key || b.id - a.id));
     const after = query.cursor ? decodeCursor(query.cursor) : null;
@@ -146,6 +147,7 @@ export class ThreadListRepo {
 
   #pageRows(where: Where, query: ThreadQuery, limit: number): { id: number; k: number }[] {
     const asc = query.sort === "oldest";
+    const keyExpr = query.sort === "size" ? SIZE_KEY : KEY;
     const having: string[] = [];
     const params: Param[] = [...where.params];
     if (query.unreadOnly) having.push("SUM(m.seen = 0 AND m.draft = 0) > 0");
@@ -153,12 +155,12 @@ export class ThreadListRepo {
     if (query.cursor) {
       const [k, id] = decodeCursor(query.cursor);
       const [cmp] = asc ? [">"] : ["<"];
-      having.push(`(${KEY} ${cmp} ? OR (${KEY} = ? AND t.id ${cmp} ?))`);
+      having.push(`(${keyExpr} ${cmp} ? OR (${keyExpr} = ? AND t.id ${cmp} ?))`);
       params.push(k, k, id);
     }
     const dir = asc ? "ASC" : "DESC";
     return this.q.all<{ id: number; k: number }>(
-      `SELECT t.id AS id, ${KEY} AS k FROM messages m JOIN threads t ON t.id = m.thread_id
+      `SELECT t.id AS id, ${keyExpr} AS k FROM messages m JOIN threads t ON t.id = m.thread_id
        WHERE ${where.sql} GROUP BY t.id ${having.length ? `HAVING ${having.join(" AND ")}` : ""}
        ORDER BY k ${dir}, t.id ${dir} LIMIT ?`,
       ...params, limit + 1,
@@ -172,7 +174,7 @@ export class ThreadListRepo {
     const marks = Sql.marks(ids.length);
     const threads = new Map(this.q.all<ThreadRow>(`SELECT * FROM threads WHERE id IN (${marks})`, ...ids).map((t) => [t.id, t]));
     const msgs = this.q.all<MsgRow>(
-      `SELECT m.id, m.thread_id, m.from_json, m.date, m.seen, m.draft, m.has_attachments, m.snippet
+      `SELECT m.id, m.thread_id, m.from_json, m.date, m.seen, m.draft, m.has_attachments, m.size, m.snippet
        FROM messages m JOIN threads t ON t.id = m.thread_id
        WHERE m.thread_id IN (${marks}) AND ${where.sql} ORDER BY m.thread_id, m.date, m.id`,
       ...ids, ...where.params,
@@ -199,6 +201,7 @@ export class ThreadListRepo {
       items.push({
         id, accountId: t.account_id, subject: t.subject, snippet: latest.snippet, participants: participants(list, own),
         lastDate: Math.max(latest.date, t.resurfaced_at ?? 0), messageCount: list.length, unreadCount: list.filter((m) => m.seen === 0 && m.draft === 0).length,
+        sizeBytes: list.reduce((sum, m) => sum + m.size, 0),
         hasAttachments: list.some((m) => m.has_attachments === 1), pinned: bool(t.pinned), muted: bool(t.muted),
         snoozedUntil: t.snoozed_until, category: asCategory(t.category) ?? "people", hasDraft: drafts.has(id), receipt: receipts.get(id) ?? null,
       });

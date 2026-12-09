@@ -77,6 +77,7 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     }
     case "removeAccount": return `Removed account ${clip(String(p0))}`;
     case "getSyncStatus": return "Checked sync status";
+    case "getQuota": return p0 ? `Checked storage quota for ${clip(String(p0))}` : "Checked storage quota";
     case "syncNow": return "Started a sync";
     case "getSidebar": return "Read the sidebar";
     case "listThreads": {
@@ -149,6 +150,7 @@ export function summarize(method: FlintMethod, params: readonly unknown[], resul
     }
     case "cancelSend": return "Cancelled a queued send";
     case "listScheduled": return "Listed queued mail";
+    case "approveSend": return params[1] === false ? `Denied queued send ${String(p0)}` : `Approved queued send ${String(p0)}`;
     case "applyRules": return "Applied rules";
     case "listRules": return "Listed rules";
     case "saveRule": return `Saved rule${isObj(p0) && str(p0.name) ? ` "${clip(str(p0.name)!)}"` : ""}`;

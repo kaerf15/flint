@@ -41,9 +41,28 @@ export function parseDay(value: string): number | null {
   return date.getTime();
 }
 
+const SIZE_UNITS: Record<string, number> = {
+  "": 1, b: 1,
+  k: 1024, kb: 1024,
+  m: 1024 ** 2, mb: 1024 ** 2,
+  g: 1024 ** 3, gb: 1024 ** 3,
+};
+
+/** Parses a human byte size like 500, 100K, 5MB, 1.5G into whole bytes, or null when invalid. */
+export function parseSize(value: string): number | null {
+  const m = /^(\d+(?:\.\d+)?)\s*([kmg]?b?)$/i.exec(value.trim());
+  if (!m) return null;
+  const num = Number(m[1]);
+  const mult = SIZE_UNITS[m[2]!.toLowerCase()];
+  if (!Number.isFinite(num) || num <= 0 || mult === undefined) return null;
+  const bytes = Math.round(num * mult);
+  return Number.isSafeInteger(bytes) && bytes > 0 ? bytes : null;
+}
+
 const empty = (): ParsedSearch => ({
   terms: [], from: [], to: [], cc: [], subject: [], in: [], account: [],
   hasAttachment: null, unread: null, pinned: null, snoozed: null, before: null, after: null,
+  larger: null, smaller: null,
 });
 
 const FILTER_KEYS = ["from", "to", "cc", "subject", "in", "account"] as const;
@@ -103,6 +122,12 @@ function applyOperator(out: ParsedSearch, body: string, negated: boolean): boole
     const day = parseDay(value);
     if (day === null) return false;
     out[key] = day;
+    return true;
+  }
+  if ((key === "larger" || key === "smaller") && !negated) {
+    const bytes = parseSize(value);
+    if (bytes === null) return false;
+    out[key] = bytes;
     return true;
   }
   return false;

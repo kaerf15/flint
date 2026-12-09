@@ -1,6 +1,6 @@
 import type { Category, ThreadListItem, ThreadQuery } from "@flint/core/types";
 import { FlintError } from "@flint/core/types";
-import { emit, parseId, parseLimit, plural, resolveAccountId, type Ctx } from "../ctx";
+import { emit, formatBytes, parseId, parseLimit, plural, resolveAccountId, type Ctx } from "../ctx";
 import { renderTable } from "../table";
 import { parseSearch } from "@flint/core/search/parse";
 import { formatAddresses, messageBody } from "../text";
@@ -8,8 +8,16 @@ import { formatFull, formatShort } from "../time";
 
 const VIEWS = ["inbox", "pinned", "sent", "drafts", "archive", "trash", "spam", "snoozed", "blocked"] as const;
 const CATEGORIES: Category[] = ["people", "notifications", "newsletters"];
+const SORTS = ["newest", "oldest", "size"] as const;
 
-export type ListOpts = { view?: string; account?: string; unread?: boolean; focused?: boolean; category?: string; limit?: string; cursor?: string };
+export type ListOpts = { view?: string; account?: string; unread?: boolean; focused?: boolean; category?: string; sort?: string; limit?: string; cursor?: string };
+
+function parseSort(raw: string | undefined): ThreadQuery["sort"] {
+  if (raw === undefined) return undefined;
+  const lower = raw.toLowerCase();
+  if (!(SORTS as readonly string[]).includes(lower)) throw new FlintError("invalid", `Unknown sort "${raw}". Use ${SORTS.join(", ")}.`);
+  return lower as ThreadQuery["sort"];
+}
 
 function who(t: ThreadListItem): string {
   const names = [...new Set(t.participants.map((p) => p.name || p.address))];
@@ -18,14 +26,19 @@ function who(t: ThreadListItem): string {
 
 export function threadTable(ctx: Ctx, items: ThreadListItem[], nextCursor?: string | null): string {
   if (items.length === 0) return "No threads.";
-  const rows = items.map((t) => [
-    String(t.id),
-    `${t.unreadCount > 0 ? "*" : " "}${t.pinned ? "p" : " "}${t.hasAttachments ? "+" : " "}`,
-    formatShort(t.lastDate, ctx.now),
-    who(t),
-    t.messageCount > 1 ? `${t.subject} (${t.messageCount})` : t.subject,
-  ]);
-  const table = renderTable(["ID", "", "DATE", "FROM", "SUBJECT"], rows, {
+  const showSize = items.some((t) => typeof t.sizeBytes === "number");
+  const headers = showSize ? ["ID", "", "DATE", "SIZE", "FROM", "SUBJECT"] : ["ID", "", "DATE", "FROM", "SUBJECT"];
+  const rows = items.map((t) => {
+    const base = [
+      String(t.id),
+      `${t.unreadCount > 0 ? "*" : " "}${t.pinned ? "p" : " "}${t.hasAttachments ? "+" : " "}`,
+      formatShort(t.lastDate, ctx.now),
+    ];
+    if (showSize) base.push(typeof t.sizeBytes === "number" ? formatBytes(t.sizeBytes) : "");
+    base.push(who(t), t.messageCount > 1 ? `${t.subject} (${t.messageCount})` : t.subject);
+    return base;
+  });
+  const table = renderTable(headers, rows, {
     width: ctx.width, style: ctx.style, bold: (i) => (items[i]?.unreadCount ?? 0) > 0,
   });
   return nextCursor ? `${table}\n${ctx.style.dim(`More results: --cursor ${nextCursor}`)}` : table;
@@ -41,6 +54,7 @@ export async function list(ctx: Ctx, opts: ListOpts): Promise<void> {
     unreadOnly: opts.unread || undefined,
     focused: opts.focused || undefined,
     category: opts.category as Category | undefined,
+    sort: parseSort(opts.sort),
     limit: parseLimit(opts.limit, 25),
     cursor: opts.cursor || undefined,
   };
@@ -64,7 +78,7 @@ export async function loadOlder(ctx: Ctx, opts: { view?: string; account?: strin
   });
 }
 
-const OPERATORS = "from:, to:, cc:, subject:, in:, account:, has:attachment, is:unread|read|pinned|snoozed, before:YYYY-MM-DD, after:YYYY-MM-DD";
+const OPERATORS = "from:, to:, cc:, subject:, in:, account:, has:attachment, is:unread|read|pinned|snoozed, before:YYYY-MM-DD, after:YYYY-MM-DD, larger:SIZE, smaller:SIZE";
 
 /** Bare words that look like operators the search does not understand, so an agent can tell "no match" from "ignored". */
 export function unrecognizedOperators(query: string): string[] {
@@ -73,8 +87,9 @@ export function unrecognizedOperators(query: string): string[] {
     .map((t) => `${t.negated ? "-" : ""}${t.text}`);
 }
 
-export async function search(ctx: Ctx, query: string, opts: { account?: string; limit?: string; server?: boolean; cursor?: string }): Promise<void> {
+export async function search(ctx: Ctx, query: string, opts: { account?: string; sort?: string; limit?: string; server?: boolean; cursor?: string }): Promise<void> {
   if (!query.trim()) throw new FlintError("invalid", `Give a search query. Supported: ${OPERATORS}.`);
+  const sort = parseSort(opts.sort);
   const unknown = unrecognizedOperators(query);
   if (unknown.length) ctx.warn(`Warning: not a search operator, treated as plain text: ${unknown.join(", ")}. Supported: ${OPERATORS}.`);
   const accountId = await resolveAccountId(ctx, opts.account);
@@ -86,6 +101,7 @@ export async function search(ctx: Ctx, query: string, opts: { account?: string; 
     view: "search",
     search: query,
     accountId,
+    ...(sort ? { sort } : {}),
     limit: parseLimit(opts.limit, 25),
     cursor: opts.cursor || undefined,
   });

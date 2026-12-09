@@ -112,7 +112,7 @@ describe("agent server", () => {
 
   it("never allows admin methods", async () => {
     const { call, api, act } = await boot();
-    for (const method of ["getSettings", "updateSettings", "approveSend", "recentCodes"] as const) {
+    for (const method of ["getSettings", "updateSettings", "recentCodes"] as const) {
       const r = await call({ method, params: [] });
       expect(r.status).toBe(403);
       expect(r.json).toMatchObject({ error: { code: "permission" } });
@@ -129,6 +129,7 @@ describe("agent server", () => {
       ["addAccount", [{ email: "a@example.com", name: "A", password: "pw" }]],
       ["updateAccount", ["a1", { name: "B" }]],
       ["removeAccount", ["a1"]],
+      ["approveSend", [7, true]],
     ] as const) {
       const r = await denied.call({ method, params });
       expect(r.status).toBe(403);
@@ -142,10 +143,12 @@ describe("agent server", () => {
       api: fakeApi({
         addAccount: () => ({ id: "a1", email: "a@example.com" }),
         updateAccount: () => ({ id: "a1", email: "a@example.com", name: "B" }),
+        approveSend: () => ({ id: 7, status: "pending" }),
       }),
     });
     expect((await allowed.call({ method: "addAccount", params: [{ email: "a@example.com", name: "A", password: "super-secret-password" }] })).status).toBe(200);
     expect((await allowed.call({ method: "updateAccount", params: ["a1", { name: "B", password: "another-secret-password" }] })).status).toBe(200);
+    expect((await allowed.call({ method: "approveSend", params: [7, true] })).status).toBe(200);
     expect(JSON.stringify(allowed.act.entries)).not.toContain("super-secret-password");
     expect(JSON.stringify(allowed.act.entries)).not.toContain("another-secret-password");
     expect(allowed.act.entries[0]?.summary).toBe("Added account a@example.com");
