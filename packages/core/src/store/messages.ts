@@ -120,7 +120,11 @@ export class MessagesRepo {
     const rows = every.some((r) => r.draft === 0) ? every.filter((r) => r.draft === 0) : every;
     const atts = this.q.all<AttachmentRow>("SELECT a.* FROM attachments a JOIN messages m ON m.id = a.message_id WHERE m.thread_id = ? ORDER BY a.id", threadId);
     const byMsg = new Map<number, AttachmentInfo[]>();
-    for (const a of atts) byMsg.set(a.message_id, [...(byMsg.get(a.message_id) ?? []), this.#toInfo(a)]);
+    for (const a of atts) {
+      let list = byMsg.get(a.message_id);
+      if (!list) byMsg.set(a.message_id, (list = []));
+      list.push(this.#toInfo(a));
+    }
     const sentIds = new Set(this.q.all<{ id: number }>(
       `SELECT m.id FROM messages m JOIN folders f ON f.id = m.folder_id WHERE m.thread_id = ? AND f.role = 'sent'
        UNION SELECT mf.message_id FROM message_folders mf JOIN folders f ON f.id = mf.folder_id JOIN messages m ON m.id = mf.message_id
@@ -161,7 +165,11 @@ export class MessagesRepo {
       if (rows.length) {
         for (const mf of this.q.all<{ message_id: number; folder_id: number }>(
           `SELECT message_id, folder_id FROM message_folders WHERE message_id IN (${Sql.marks(rows.length)}) ORDER BY folder_id`, ...rows.map((r) => r.id),
-        )) members.set(mf.message_id, [...(members.get(mf.message_id) ?? []), mf.folder_id]);
+        )) {
+          let list = members.get(mf.message_id);
+          if (!list) members.set(mf.message_id, (list = []));
+          list.push(mf.folder_id);
+        }
       }
       for (const r of rows) {
         out.push({

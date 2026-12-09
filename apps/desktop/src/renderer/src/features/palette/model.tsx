@@ -47,6 +47,7 @@ export type PaletteEnv = {
   update: (patch: DeepPartial<Settings>, message: string) => void;
   /** How many conversations thread actions apply to (0 when there is no target). */
   count: number;
+  inTrash?: boolean;
   category: Category | null;
   moveFolders: FolderRow[];
   run: (action: ThreadAction) => void;
@@ -74,6 +75,7 @@ const VIEWS: { id: string; label: string; target: NavTarget; icon: ReactNode; sh
   { id: "Scheduled", label: "定时发送", target: { view: "scheduled" }, icon: <CalendarClock {...I} />, keywords: "scheduled send later 稍后发送" },
   { id: "Snoozed", label: "稍后处理", target: { view: "snoozed" }, icon: <Clock {...I} />, keywords: "snoozed 延后" },
   { id: "Trash", label: "已删除", target: { view: "trash" }, icon: <Trash2 {...I} />, keywords: "trash deleted bin 废纸篓 回收站 已删除" },
+  { id: "Spam", label: "垃圾箱", target: { view: "spam" }, icon: <ShieldAlert {...I} />, keywords: "spam junk 垃圾箱 垃圾邮件" },
   { id: "Archive", label: "归档", target: { view: "archive" }, icon: <Archive {...I} />, keywords: "archive done 完成" },
   { id: "Blocked", label: "已屏蔽", target: { view: "blocked" }, icon: <Ban {...I} />, keywords: "blocked 黑名单" },
   { id: "Read receipts", label: "已读回执", target: { view: "receipts" }, icon: <Eye {...I} />, keywords: "read receipts opened tracking 追踪" },
@@ -83,18 +85,21 @@ const SETTINGS_SECTIONS: { id: string; label: string; keywords?: string }[] = [
   { id: "general", label: "通用", keywords: "general appearance theme notifications shortcuts sync 通用 外观 主题 通知 快捷键 自动收信" },
   { id: "accounts", label: "账户", keywords: "accounts email add imap smtp 账户 账号 邮箱 添加" },
   { id: "signatures", label: "签名", keywords: "signatures 签名" },
+  { id: "templates", label: "模板", keywords: "templates snippets canned reply 模板 片段 快捷回复" },
   { id: "rules", label: "规则", keywords: "rules filters blocked 规则 过滤器 已屏蔽" },
   { id: "agents", label: "智能体", keywords: "agents cli skill claude codex 智能体 命令行" },
 ];
 export const SETTINGS_SECTION_IDS = SETTINGS_SECTIONS.map((s) => s.id);
 
 function actionEntries(env: PaletteEnv): Entry[] {
-  const { cmds, count } = env;
+  const { cmds, count, inTrash } = env;
   const a = (id: string, label: string, icon: ReactNode, run: () => void, shortcut?: string, keywords?: string, extra: Partial<Entry> = {}): Entry => ({ id, label, icon, run, shortcut, keywords, group: "操作", kind: "action", ...extra });
   const single = count === 1;
   const out: Entry[] = [
     a("archive", "归档", <Archive {...I} />, cmds.archive, "e", "archive done 完成"),
-    a("trash", "移至已删除", <Trash2 {...I} />, cmds.trash, "#", "trash delete remove 删除 废纸篓 已删除"),
+    inTrash
+      ? a("deleteForever", "彻底删除", <Trash2 {...I} />, cmds.trash, "#", "delete forever permanent erase 彻底删除 永久删除")
+      : a("trash", "移至已删除", <Trash2 {...I} />, cmds.trash, "#", "trash delete remove 删除 废纸篓 已删除"),
     a("pin", "星标或取消星标", <Pin {...I} />, cmds.togglePin, "s", "pin unpin star 置顶 星标"),
     a("snooze", "稍后处理", <Clock {...I} />, () => undefined, "h", "snooze later remind defer 延后 提醒", { page: "snooze" }),
     a("move", "移动到文件夹", <FolderInput {...I} />, () => undefined, "v", "move folder label file 标签 移动", { page: "move" }),

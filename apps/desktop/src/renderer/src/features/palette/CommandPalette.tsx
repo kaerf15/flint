@@ -72,10 +72,12 @@ export function CommandPalette({ cmds }: { cmds: AppCommands }): JSX.Element {
   const remote = useRemote(mode, text, !page);
 
   const env = useMemo<PaletteEnv>(() => {
+    const nav = navStore.getState();
     const first = listStore.getState().raw.find((i) => i.id === ids[0]);
     return {
       cmds, accounts, sidebar, settings, now, composer, category: ids.length ? cmds.targetCategory() : null,
       count: cmds.inMailView() && ids.length ? ids.length : 0,
+      inTrash: nav.view === "trash" && !(nav.searchOpen && nav.search.trim()),
       moveFolders: moveTargets(sidebar, first?.accountId ?? accounts[0]?.id),
       run: (action) => void run(action, ids),
       update: (patch, message) => { void updateSettings(patch); toast.show({ message }); },

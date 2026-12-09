@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { compose, deleteDraftRow, openDraftRow, openMovePicker, openSnooze, replyTo } from "../features/mail/mailCommands";
+import { compose, deleteDraftRow, openDeleteForever, openDraftRow, openMovePicker, openSnooze, replyTo } from "../features/mail/mailCommands";
 import type { Category } from "@flint/core";
 import { flint } from "../lib/api";
 import type { ReplyMode } from "../state/compose";
@@ -17,7 +17,7 @@ const NO_ARCHIVE_VIEWS = new Set(["archive", "trash", "spam", "folder"]);
 
 /**
  * What E, # and ! do in the view on screen. Search spans every folder, so it keeps the plain actions.
- * Returns null when the key does nothing here: E where mail is already out of the Inbox, # in Trash until Delete forever exists.
+ * Returns null when the reversible thread action does not apply: E outside Inbox, # in Trash (which prompts Delete forever instead).
  */
 export function triageAction(kind: "archive" | "trash" | "spam", nav: Pick<NavState, "view" | "searchOpen" | "search">): ThreadAction | null {
   const view = nav.searchOpen && nav.search.trim() ? "search" : nav.view;
@@ -85,9 +85,13 @@ export function useAppCommands() {
         if (action) void run(action);
       },
       trash: () => {
-        const action = triageAction("trash", navStore.getState());
-        if (!action) return;
-        const drafts = navStore.getState().view === "drafts" ? items().flatMap((i) => (i.draft?.draftId != null ? [i.draft.draftId] : [])) : [];
+        const nav = navStore.getState();
+        const action = triageAction("trash", nav);
+        if (!action) {
+          if (nav.view === "trash" && !(nav.searchOpen && nav.search.trim())) openDeleteForever(targets());
+          return;
+        }
+        const drafts = nav.view === "drafts" ? items().flatMap((i) => (i.draft?.draftId != null ? [i.draft.draftId] : [])) : [];
         for (const draftId of drafts) void deleteDraftRow(draftId, toast.show);
         if (drafts.length === 0) { void run(action); return; }
         const rest = items().filter((i) => i.draft?.draftId == null).map((i) => i.id);

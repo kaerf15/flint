@@ -186,7 +186,11 @@ export class ReceiptsRepo {
       events.push(...this.q.all<EventRow>(`SELECT * FROM receipt_events WHERE recipient_id IN (${Sql.marks(part.length)}) AND counted = 1 ORDER BY at`, ...part));
     }
     const eventsByRecipient = new Map<number, EventRow[]>();
-    for (const e of events) eventsByRecipient.set(e.recipient_id, [...(eventsByRecipient.get(e.recipient_id) ?? []), e]);
+    for (const e of events) {
+      let list = eventsByRecipient.get(e.recipient_id);
+      if (!list) eventsByRecipient.set(e.recipient_id, (list = []));
+      list.push(e);
+    }
     const byTracked = new Map<number, ReceiptRecipient[]>();
     for (const r of recipients) {
       const mapped: ReceiptRecipient = {
@@ -194,7 +198,9 @@ export class ReceiptsRepo {
         openCount: r.open_count, repliedAt: r.replied_at, note: r.note,
         possiblyForwarded: isPossiblyForwarded((eventsByRecipient.get(r.id) ?? []).map((e) => ({ at: e.at, fingerprint: e.fingerprint, client: e.client }))),
       };
-      byTracked.set(r.tracked_id, [...(byTracked.get(r.tracked_id) ?? []), mapped]);
+      let list = byTracked.get(r.tracked_id);
+      if (!list) byTracked.set(r.tracked_id, (list = []));
+      list.push(mapped);
     }
     return tracked.map((t) => {
       const recs = byTracked.get(t.id) ?? [];

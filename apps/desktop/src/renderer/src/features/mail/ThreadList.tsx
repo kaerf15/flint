@@ -13,6 +13,7 @@ import { LABEL_ROW_HEIGHT, rowHeight } from "../../state/rowMetrics";
 import { emptyCopy } from "../../state/viewMeta";
 import { useThreadActions } from "../../state/useActions";
 import { flint } from "../../lib/api";
+import { isMeAddress } from "../../lib/format";
 import { describeEvent, detectMac } from "../../lib/shortcuts";
 import { useMinuteClock } from "../../lib/useMinuteClock";
 import { singleKeyShortcutsOn } from "../../shell/useGlobalShortcuts";
@@ -233,10 +234,7 @@ export function ThreadList() {
       deleteDraft: onTrash,
       reply: (i: ThreadListItem, m: "reply" | "replyAll" | "forward") => replyTo(i.id, m),
       block: (i: ThreadListItem) => {
-        const sender = i.participants.find((p) => {
-          const n = p.name.trim().toLowerCase();
-          return n !== "me" && n !== "我";
-        });
+        const sender = i.participants.find((p) => !isMeAddress(p));
         if (sender) void blockSender(flint, toast, sender.address);
       },
     }),

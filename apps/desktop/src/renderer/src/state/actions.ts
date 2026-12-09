@@ -1,4 +1,5 @@
 import type { Bundle, Category, FlintApi, FolderId, Settings, ThreadId, ThreadListItem } from "@flint/core";
+import { isMeAddress } from "../lib/format";
 import { formatPresetTime } from "../lib/time";
 import type { ListStore } from "./listStore";
 import type { NavStore, NavView } from "./nav";
@@ -130,16 +131,11 @@ function call(api: ActionDeps["api"], action: ThreadAction, ids: ThreadId[]): Pr
   }
 }
 
-const isMe = (p: { name: string }) => {
-  const n = p.name.trim().toLowerCase();
-  return n === "me" || n === "我";
-};
-
 /** Who the "Always for ..." button names: the one sender of these rows, or a plural when they differ. */
 export function senderLabel(items: ThreadListItem[]): string | null {
   const senders = new Map<string, string>();
   for (const i of items) {
-    const p = i.participants.find((x) => !isMe(x));
+    const p = i.participants.find((x) => !isMeAddress(x));
     if (p) senders.set(p.address.toLowerCase(), p.name.trim() || p.address);
   }
   if (senders.size === 0) return null;
@@ -150,7 +146,7 @@ export function senderLabel(items: ThreadListItem[]): string | null {
 function withMoved(bundles: Bundle[], category: Exclude<Category, "people">, moved: ThreadListItem[]): Bundle[] {
   const unread = moved.filter((i) => i.unreadCount > 0).length;
   const lastDate = Math.max(...moved.map((i) => i.lastDate));
-  const latest = moved.map((i) => ({ from: i.participants.find((p) => !isMe(p)) ?? i.participants[0]!, subject: i.subject }));
+  const latest = moved.map((i) => ({ from: i.participants.find((p) => !isMeAddress(p)) ?? i.participants[0]!, subject: i.subject }));
   const have = bundles.find((b) => b.category === category);
   if (!have) return [...bundles, { category, unreadCount: unread, totalCount: moved.length, lastDate, latest: latest.slice(0, 3) }];
   return bundles.map((b) => (b === have

@@ -21,7 +21,7 @@ export async function status(ctx: Ctx): Promise<void> {
 
 export async function accounts(ctx: Ctx): Promise<void> {
   const list = await ctx.client.listAccounts();
-  emit(ctx, list, (l) => l.length === 0 ? "No accounts. Add one in Flint." : renderTable(
+  emit(ctx, list, (l) => l.length === 0 ? "No accounts. Add one with \"flint account add\" or in Flint." : renderTable(
     ["ID", "EMAIL", "NAME", "PROVIDER", "ENABLED"],
     l.map((a) => [a.id, a.email, a.name, a.provider, a.enabled ? "yes" : "no"]),
     { width: ctx.width, style: ctx.style },
@@ -48,7 +48,7 @@ export async function receipts(ctx: Ctx, idRaw: string | undefined, opts: { limi
   ));
 }
 
-export const EVENT_TYPES: FlintEvent["type"][] = ["sync", "mail_changed", "new_mail", "receipt", "send", "agent_activity", "settings", "toast"];
+export const EVENT_TYPES: FlintEvent["type"][] = ["sync", "mail_changed", "contacts_changed", "new_mail", "receipt", "send", "agent_activity", "settings", "toast"];
 const RECONNECT_START_MS = 500;
 const RECONNECT_MAX_MS = 15_000;
 

@@ -155,7 +155,7 @@ export function ListHeader() {
         </>
       }
     >
-      {inTrash && hasTrashItems ? (
+      {inTrash && (hasTrashItems || nav.listFilter !== "all") ? (
         <Button size="sm" variant="ghost" onClick={() => setEmptyOpen(true)}>清空已删除</Button>
       ) : null}
       {bundle ? <Menu items={bundleItems} placement="bottom-end" trigger={<IconButton label={`更多${CATEGORY_TITLES[bundle]}操作`}><MoreHorizontal {...ICON} /></IconButton>} /> : null}

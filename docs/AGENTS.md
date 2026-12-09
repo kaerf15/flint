@@ -23,7 +23,7 @@ With --json, errors are one JSON line on stderr: {"ok":false,"error":{"code":"..
 Codes: not_found, invalid, auth, network, permission, conflict, internal, usage.
 
 JSON on success (stdout)
-  status          {accounts,sync,unread,drafts,queued,awaitingApproval}
+  status          {running,sync,counts:{inbox,pinned,drafts,snoozed,scheduled,awaitingApproval}}
   sync            {synced:true,account?:string}
   daemon          status: {running,mode,pid,socketPath}; start: {started,alreadyRunning?,pid,socketPath}; stop: {stopped,pid}
   list, search    {"items":[{id,subject,participants,unreadCount,lastDate,...}],"bundles":[],"nextCursor":string|null}

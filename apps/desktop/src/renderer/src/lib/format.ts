@@ -60,6 +60,12 @@ export function formatFileSize(bytes: number): string {
   return `${text} ${units[i]}`;
 }
 
+/** True when an address represents the current user ("me" / "我"). */
+export function isMeAddress(addr: { name: string }): boolean {
+  const name = addr.name.trim().toLowerCase();
+  return name === "me" || name === "我";
+}
+
 /** Name to show for one address: the display name, else the local part. */
 export function displayName(addr: Address): string {
   const name = addr.name.trim();
