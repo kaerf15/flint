@@ -9,12 +9,12 @@ crons = ["17 3 * * *"]
 [[d1_databases]]
 binding = "DB"
 database_name = "flint-receipts"
-# Production database (account 5eac7df5…).
-database_id = "7589479c-5086-449d-8b9f-86abb810149e"
+# Production database (account 001b3650…).
+database_id = "bd6b5ffb-ed9a-403a-a654-1bac2feb5a6d"
 migrations_dir = "migrations"
 
 # Secret, not a var. Set with: wrangler secret put FINGERPRINT_SALT
 
 [[routes]]
-pattern = "flintr.xanom.co"
+pattern = "r.evoloop.link"
 custom_domain = true
